@@ -1,0 +1,40 @@
+name: Spec CI
+
+"on":
+  push:
+    paths:
+      - spec/**
+      - docs/api/**
+      - README.md
+      - .github/workflows/ci-spec.yml
+  pull_request:
+    paths:
+      - spec/**
+      - docs/api/**
+      - README.md
+      - .github/workflows/ci-spec.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run spec and docs test suite
+        run: python3 -m unittest discover -s spec/tests -v
+
+      - name: Lint OpenAPI specification with Redocly
+        run: npx --yes @redocly/cli lint spec/openapi.yaml

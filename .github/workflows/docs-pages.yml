@@ -1,0 +1,71 @@
+name: Deploy API Docs to GitHub Pages
+
+"on":
+  push:
+    branches:
+      - master
+    paths:
+      - docs/api/**
+      - spec/openapi.yaml
+      - spec/snippets/**
+      - .github/workflows/docs-pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Stage flat Pages bundle
+        run: |
+          rm -rf _site
+          mkdir -p _site
+          cp docs/api/index.html _site/index.html
+          cp spec/openapi.yaml _site/openapi.yaml
+          cp -R spec/snippets _site/snippets
+
+      - name: Verify staged external $refs
+        run: |
+          python3 - <<'PY'
+          import sys
+          from pathlib import Path
+
+          sys.path.insert(0, str(Path("spec/tests").resolve()))
+          from _helpers import collect_refs, load_yaml
+
+          site = Path("_site").resolve()
+          spec = load_yaml(site / "openapi.yaml")
+          ext_refs = [r for r in collect_refs(spec) if not r.startswith("#/")]
+          assert ext_refs, "Expected external $ref entries in _site/openapi.yaml"
+          for ref in ext_refs:
+              target = (site / ref).resolve()
+              assert target.is_file(), f"Missing staged $ref target: {ref} -> {target}"
+              assert target.is_relative_to(site), f"Staged $ref escapes _site: {ref}"
+          print(f"Verified {len(ext_refs)} staged external $ref targets inside _site/")
+          PY
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
