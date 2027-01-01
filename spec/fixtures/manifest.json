@@ -95,7 +95,7 @@
     },
     {
       "file": "folder_list.json",
-      "operationId": "listFolder",
+      "operationId": "listFolders",
       "kind": "happy",
       "format": "json",
       "quirks": ["public_reserved_keyword", "string_boolean_public", "int_flag_canplay", "numeric_string_length_views"]
@@ -200,7 +200,7 @@
     },
     {
       "file": "folder_list_only_folders_missing_files.json",
-      "operationId": "listFolder",
+      "operationId": "listFolders",
       "kind": "quirk",
       "format": "json",
       "quirks": ["missing_files_key_when_only_folders"]
