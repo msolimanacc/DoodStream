@@ -433,5 +433,36 @@ RSpec.describe "DoodStreamSDK Contract & Canonical Fixtures" do
         expect(err.snippet).to include("502 Bad Gateway")
       end
     end
+
+    it "maps non-JSON 401/403 to AuthenticationError and non-JSON 404 to NotFoundError with redaction" do
+      [401, 403].each do |status_code|
+        stub_api(
+          "/account/info",
+          body: "<html>Denied for #{api_key}</html>",
+          status: status_code,
+          headers: { "Content-Type" => "text/html" }
+        )
+        expect { client.account.info }.to raise_error(DoodStreamSDK::AuthenticationError) do |err|
+          expect(err.status).to eq(status_code)
+          expect(err.http_status).to eq(status_code)
+          expect(err.snippet).not_to include(api_key)
+          expect(err.snippet).to include("[REDACTED]")
+        end
+      end
+
+      stub_api(
+        "/file/info",
+        body: "<html>Not Found #{api_key}</html>",
+        status: 404,
+        query: { "file_code" => "missing" },
+        headers: { "Content-Type" => "text/html" }
+      )
+      expect { client.files.info("missing") }.to raise_error(DoodStreamSDK::NotFoundError) do |err|
+        expect(err.status).to eq(404)
+        expect(err.http_status).to eq(404)
+        expect(err.snippet).not_to include(api_key)
+        expect(err.snippet).to include("[REDACTED]")
+      end
+    end
   end
 end

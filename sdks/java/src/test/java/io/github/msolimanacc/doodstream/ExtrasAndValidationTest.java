@@ -61,6 +61,11 @@ class ExtrasAndValidationTest {
         assertThrows(ValidationException.class, () -> extras.buildRemoteSplashUrl("", "https://a.com/p.jpg"));
         assertThrows(ValidationException.class, () -> extras.buildRemoteSplashUrl("https://dood.re/d/abc123", "https://a.com/p.jpg"));
         assertThrows(ValidationException.class, () -> extras.buildRemoteSplashUrl("https://dood.re/e/abc/extra", "https://a.com/p.jpg"));
+        assertThrows(ValidationException.class, () -> extras.buildRemoteSplashUrl("https://dood.re/e/abc123?c_poster=https://evil.com/x.jpg", "https://a.com/p.jpg"));
+        assertThrows(ValidationException.class, () -> extras.buildRemoteSplashUrl("https://dood.re/e/abc123#frag", "https://a.com/p.jpg"));
+        assertThrows(ValidationException.class, () -> extras.buildRemoteSplashUrl("//dood.li/e/abc123?foo=1", "https://a.com/p.jpg"));
+        assertThrows(ValidationException.class, () -> extras.buildRemoteSplashUrl("https://dood.re/e/abc123?", "https://a.com/p.jpg"));
+        assertThrows(ValidationException.class, () -> extras.buildRemoteSplashUrl("https://dood.re/e/abc123#", "https://a.com/p.jpg"));
         assertThrows(ValidationException.class, () -> extras.buildRemoteSplashUrl("/e/abc/extra", "https://a.com/p.jpg"));
         assertThrows(ValidationException.class, () -> extras.buildRemoteSplashUrl("abc 123", "https://a.com/p.jpg"));
         assertThrows(ValidationException.class, () -> extras.buildRemoteSplashUrl("/d/abc123", "https://a.com/p.jpg"));

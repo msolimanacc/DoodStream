@@ -484,4 +484,30 @@ defmodule DoodStreamSDK.ContractTest do
       assert {:error, %Error{type: :api}} = Files.search(client, "test")
     end
   end
+
+  test "non-JSON 401/403 map to :authentication and non-JSON 404 maps to :not_found with redaction" do
+    client = TestFixtures.client_for(__MODULE__, "test_secret_key", retry_policy: [max_retries: 0])
+
+    for status_code <- [401, 403] do
+      Req.Test.expect(__MODULE__, fn conn ->
+        TestFixtures.text_resp(conn, status_code, "<html>Denied for test_secret_key</html>")
+      end)
+
+      assert {:error, %Error{type: :authentication, status: ^status_code, http_status: ^status_code} = err} =
+               Account.info(client)
+
+      refute String.contains?(err.snippet, "test_secret_key")
+      assert String.contains?(err.snippet, "[REDACTED]")
+    end
+
+    Req.Test.expect(__MODULE__, fn conn ->
+      TestFixtures.text_resp(conn, 404, "<html>Not Found test_secret_key</html>")
+    end)
+
+    assert {:error, %Error{type: :not_found, status: 404, http_status: 404} = err} =
+             Files.info(client, "missing")
+
+    refute String.contains?(err.snippet, "test_secret_key")
+    assert String.contains?(err.snippet, "[REDACTED]")
+  end
 end

@@ -41,7 +41,22 @@ module DoodStreamSDK
       end
 
       unless parsed.is_a?(Hash)
-        if http_status == 429
+        case http_status
+        when 401, 403
+          raise AuthenticationError.new(
+            "DoodStream API returned non-JSON response (HTTP #{http_status}): #{snippet}",
+            status: http_status,
+            http_status: http_status,
+            snippet: snippet
+          )
+        when 404
+          raise NotFoundError.new(
+            "DoodStream API returned non-JSON response (HTTP #{http_status}): #{snippet}",
+            status: 404,
+            http_status: http_status,
+            snippet: snippet
+          )
+        when 429
           retry_after = RetryTransport.parse_retry_after(response.retry_after, max_retry_after)
           raise RateLimitError.new(
             "DoodStream API rate limited (HTTP #{http_status}): #{snippet}",

@@ -206,7 +206,7 @@ public final class JdkHttpTransport implements HttpTransport {
             Duration retryAfter = ApiKeyRedactor.parseRetryAfter(
                     retryAfterHeader,
                     Instant.now(),
-                    ApiKeyRedactor.DEFAULT_MAX_RETRY_AFTER
+                    config.retryPolicy().maxDelay()
             );
             return new HttpResponse(jdkResp.statusCode(), jdkResp.body(), retryAfter, flatHeaders);
         } catch (HttpTimeoutException e) {

@@ -152,6 +152,38 @@ class RetryAndRedactionTest {
     }
 
     @Test
+    void retryAfterClampsToConfiguredPolicyMaxDelay() {
+        SequenceTransport transport = new SequenceTransport();
+        transport.respond(429, "{\"msg\":\"Too Many Requests\",\"status\":429}", Duration.ofHours(1));
+        transport.respond(200, "{\"msg\":\"OK\",\"status\":200,\"result\":[]}", null);
+
+        List<Duration> sleeps = new ArrayList<>();
+        Duration cap = Duration.ofSeconds(2);
+        try (DoodStreamClient client = new DoodStreamClient(DoodStreamConfig.builder(API_KEY)
+                .httpTransport(transport)
+                .retryPolicy(new RetryPolicy(1, Duration.ofMillis(50), cap, 0.0))
+                .sleeper(sleeps::add)
+                .build())) {
+            assertTrue(client.account().getStats().isEmpty());
+        }
+        assertEquals(List.of(cap), sleeps, "Retry-After delay must be clamped to configured RetryPolicy.maxDelay()");
+
+        SequenceTransport zeroTransport = new SequenceTransport();
+        zeroTransport.respond(429, "{\"msg\":\"Too Many Requests\",\"status\":429}", Duration.ofSeconds(30));
+        zeroTransport.respond(200, "{\"msg\":\"OK\",\"status\":200,\"result\":[]}", null);
+
+        List<Duration> zeroSleeps = new ArrayList<>();
+        try (DoodStreamClient client = new DoodStreamClient(DoodStreamConfig.builder(API_KEY)
+                .httpTransport(zeroTransport)
+                .retryPolicy(new RetryPolicy(1, Duration.ofMillis(50), Duration.ZERO, 0.0))
+                .sleeper(zeroSleeps::add)
+                .build())) {
+            assertTrue(client.account().getStats().isEmpty());
+        }
+        assertEquals(List.of(Duration.ZERO), zeroSleeps, "Retry-After must clamp to Duration.ZERO when maxDelay is zero");
+    }
+
+    @Test
     void redactsApiKeyAcrossConfigExceptionsJsonBareUrlAndSnippetBeforeTruncation() {
         DoodStreamConfig cfg = DoodStreamConfig.builder(API_KEY).build();
         assertFalse(cfg.toString().contains(API_KEY));

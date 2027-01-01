@@ -412,6 +412,62 @@ class ContractTest {
     }
 
     @Test
+    void authFailurePhraseMatchingIsStrictAndScopedToMissingOrNullStatusOn2xx() {
+        StubTransport stub = new StubTransport()
+                // Canonical phrases with missing/null status on HTTP 200 -> AuthenticationException
+                .enqueue(200, "{\"msg\":\"Invalid key\"}")
+                .enqueue(200, "{\"msg\":\"INVALID API KEY\",\"status\":null}")
+                .enqueue(200, "{\"msg\":\"wrong auth provided\"}")
+                // Over-broad phrases with missing/null status on HTTP 200 -> ApiException (not AuthenticationException)
+                .enqueue(200, "{\"msg\":\"unauthorized access\"}")
+                .enqueue(200, "{\"msg\":\"forbidden resource\"}")
+                .enqueue(200, "{\"msg\":\"missing key header\",\"status\":null}")
+                // Invalid non-null status on HTTP 200 with canonical phrase -> ApiException
+                .enqueue(200, "{\"msg\":\"Invalid key\",\"status\":\"bad\"}")
+                // Non-auth HTTP 404 / 500 mentioning forbidden or invalid key must NOT become AuthenticationException
+                .enqueue(404, "{\"msg\":\"Folder forbidden\",\"status\":404}")
+                .enqueue(500, "{\"msg\":\"Upstream forbidden error\",\"status\":500}")
+                .enqueue(500, "{\"msg\":\"Invalid key mentioned in proxy log\",\"status\":500}")
+                // Non-2xx missing status with canonical phrase must NOT become AuthenticationException
+                .enqueue(500, "{\"msg\":\"Invalid key\"}")
+                // Explicit HTTP 401 and 403 with missing status MUST remain AuthenticationException
+                .enqueue(401, "{\"msg\":\"Denied\"}")
+                .enqueue(403, "{\"msg\":\"Denied\"}");
+
+        try (DoodStreamClient client = clientWith(stub)) {
+            assertThrows(AuthenticationException.class, () -> client.account().getInfo());
+            assertThrows(AuthenticationException.class, () -> client.account().getInfo());
+            assertThrows(AuthenticationException.class, () -> client.account().getInfo());
+
+            for (int i = 0; i < 4; i++) {
+                ApiException ex = assertThrows(ApiException.class, () -> client.account().getInfo());
+                assertEquals(ApiException.class, ex.getClass());
+            }
+
+            NotFoundException nf = assertThrows(NotFoundException.class, () -> client.account().getInfo());
+            assertEquals(404, nf.status());
+
+            ApiException err500a = assertThrows(ApiException.class, () -> client.account().getInfo());
+            assertEquals(ApiException.class, err500a.getClass());
+            assertEquals(500, err500a.status());
+
+            ApiException err500b = assertThrows(ApiException.class, () -> client.account().getInfo());
+            assertEquals(ApiException.class, err500b.getClass());
+            assertEquals(500, err500b.status());
+
+            ApiException err500Missing = assertThrows(ApiException.class, () -> client.account().getInfo());
+            assertEquals(ApiException.class, err500Missing.getClass());
+            assertEquals(500, err500Missing.status());
+
+            AuthenticationException auth401 = assertThrows(AuthenticationException.class, () -> client.account().getInfo());
+            assertEquals(401, auth401.status());
+
+            AuthenticationException auth403 = assertThrows(AuthenticationException.class, () -> client.account().getInfo());
+            assertEquals(403, auth403.status());
+        }
+    }
+
+    @Test
     void rejectsUnexpectedShapesOnSearchStatsAndListsWithRedaction() {
         StubTransport stub = new StubTransport()
                 // search/videos: allowed "", "true", "false", {}, null -> []

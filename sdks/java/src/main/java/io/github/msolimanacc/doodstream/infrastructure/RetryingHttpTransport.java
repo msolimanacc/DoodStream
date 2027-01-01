@@ -119,14 +119,22 @@ public final class RetryingHttpTransport implements HttpTransport {
     }
 
     private Duration computeDelay(int attempt, Duration retryAfter) {
+        Duration maxDelay = policy.maxDelay();
         if (retryAfter != null) {
-            return retryAfter.isNegative() ? Duration.ZERO : retryAfter;
+            if (retryAfter.isNegative()) {
+                return Duration.ZERO;
+            }
+            if (maxDelay != null && !maxDelay.isNegative() && retryAfter.compareTo(maxDelay) > 0) {
+                return maxDelay;
+            }
+            return retryAfter;
         }
-        if (policy.baseDelay().isZero() || policy.baseDelay().isNegative()) {
+        if (policy.baseDelay().isZero() || policy.baseDelay().isNegative()
+                || maxDelay == null || maxDelay.isZero() || maxDelay.isNegative()) {
             return Duration.ZERO;
         }
         double baseMs = policy.baseDelay().toMillis();
-        double maxMs = policy.maxDelay().toMillis();
+        double maxMs = maxDelay.toMillis();
         double expMs = baseMs * Math.pow(2.0, attempt);
         if (maxMs > 0.0 && expMs > maxMs) {
             expMs = maxMs;

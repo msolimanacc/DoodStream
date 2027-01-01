@@ -45,6 +45,10 @@ public final class ExtrasService {
             if (uri.getHost() == null || uri.getHost().isBlank()) {
                 throw new ValidationException("fileCodeOrEmbedPath", "Invalid embed URL.");
             }
+            if (uri.getRawQuery() != null || uri.getRawFragment() != null) {
+                throw new ValidationException("fileCodeOrEmbedPath",
+                        "Embed URL must not include a query string or fragment.");
+            }
             String path = uri.getRawPath();
             if (path == null || !path.startsWith("/e/")) {
                 throw new ValidationException("fileCodeOrEmbedPath", "Embed URL path must start with /e/.");

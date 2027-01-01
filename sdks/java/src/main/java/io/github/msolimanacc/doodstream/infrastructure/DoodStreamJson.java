@@ -76,7 +76,10 @@ public final class DoodStreamJson {
 
         if (envStatus == null) {
             int effectiveStatus = response.statusCode() > 0 ? response.statusCode() : 200;
-            if (response.statusCode() == 401 || response.statusCode() == 403 || isAuthFailureMsg(apiMsg)) {
+            boolean is2xx = response.statusCode() <= 0 || (response.statusCode() >= 200 && response.statusCode() < 300);
+            boolean statusMissingOrNull = isNullOrMissing(root.get("status"));
+            if (response.statusCode() == 401 || response.statusCode() == 403
+                    || (is2xx && statusMissingOrNull && isAuthFailureMsg(apiMsg))) {
                 String msg = apiMsg.isEmpty() ? "Authentication failed." : apiMsg;
                 throw new AuthenticationException(msg, effectiveStatus, apiMsg, serverTime, snippet, apiKey);
             }
@@ -589,10 +592,7 @@ public final class DoodStreamJson {
         String lower = msg.trim().toLowerCase(Locale.ROOT);
         return lower.contains("invalid key")
                 || lower.contains("invalid api key")
-                || lower.contains("wrong auth")
-                || lower.contains("unauthorized")
-                || lower.contains("forbidden")
-                || lower.contains("missing key");
+                || lower.contains("wrong auth");
     }
 
     private static ApiException nonJsonError(HttpResponse response, String apiKey) {
@@ -618,7 +618,7 @@ public final class DoodStreamJson {
     ) {
         String displayMsg = firstNonEmpty(apiMsg, snippet, "Request failed with status " + status + ".");
         displayMsg = ApiKeyRedactor.redact(displayMsg, apiKey);
-        if (status == 401 || status == 403 || isAuthFailureMsg(apiMsg)) {
+        if (status == 401 || status == 403) {
             return new AuthenticationException(displayMsg, status, apiMsg, serverTime, snippet, apiKey);
         }
         if (status == 429) {

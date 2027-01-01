@@ -470,6 +470,27 @@ defmodule DoodStreamSDK.Infrastructure.Parsers do
 
   # --- Envelope helpers ---
 
+  defp handle_non_json(http_status, _retry_after_header, snippet, _max_retry_after_ms)
+       when http_status in [401, 403] do
+    {:error,
+     Error.authentication(
+       "DoodStream API returned non-JSON response (HTTP #{http_status}): #{snippet}",
+       status: http_status,
+       http_status: http_status,
+       snippet: snippet
+     )}
+  end
+
+  defp handle_non_json(404, _retry_after_header, snippet, _max_retry_after_ms) do
+    {:error,
+     Error.not_found(
+       "DoodStream API returned non-JSON response (HTTP 404): #{snippet}",
+       status: 404,
+       http_status: 404,
+       snippet: snippet
+     )}
+  end
+
   defp handle_non_json(429, retry_after_header, snippet, max_retry_after_ms) do
     retry_after = RetryTransport.parse_retry_after(retry_after_header, max_retry_after_ms)
 
