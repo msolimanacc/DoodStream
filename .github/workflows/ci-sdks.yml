@@ -1,0 +1,135 @@
+name: Tier-1 SDK CI
+
+"on":
+  push:
+    paths:
+      - sdks/**
+      - spec/fixtures/**
+      - .github/workflows/ci-sdks.yml
+  pull_request:
+    paths:
+      - sdks/**
+      - spec/fixtures/**
+      - .github/workflows/ci-sdks.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  csharp:
+    name: C# (.NET ${{ matrix.dotnet }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dotnet:
+          - "10.0.x"
+          - "11.0.x"
+    env:
+      DOTNET_ROLL_FORWARD: Major
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ matrix.dotnet }}
+
+      - name: Run C# SDK tests
+        run: dotnet test sdks/csharp/DoodStream.Sdk.sln -c Release
+
+  typescript:
+    name: TypeScript (Node.js ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node:
+          - "24"
+          - "26"
+    defaults:
+      run:
+        working-directory: sdks/typescript
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: sdks/typescript/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build package
+        run: npm run build
+
+      - name: Type-check core and tests
+        run: npm run typecheck
+
+      - name: Run TypeScript SDK tests
+        run: npm test
+
+  python:
+    name: Python (${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python:
+          - "3.12"
+          - "3.13"
+          - "3.14"
+          - "3.15"
+    defaults:
+      run:
+        working-directory: sdks/python
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install Python ${{ matrix.python }}
+        run: uv python install ${{ matrix.python }}
+
+      - name: Sync dependencies from lockfile
+        run: uv sync --frozen --group dev --python ${{ matrix.python }}
+
+      - name: Run Python SDK tests
+        run: uv run --no-sync pytest -v
+
+  go:
+    name: Go (${{ matrix.go }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        go:
+          - "1.26"
+          - "1.27"
+    defaults:
+      run:
+        working-directory: sdks/go
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+
+      - name: Vet and test Go SDK
+        run: go vet ./... && go test -race -v ./...

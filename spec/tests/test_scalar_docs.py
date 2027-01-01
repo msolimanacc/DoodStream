@@ -45,8 +45,8 @@ class ScalarDocsTest(unittest.TestCase):
             snippets_root = (site / "snippets").resolve()
             for ref in ext_refs:
                 target = (site / ref).resolve()
+                self.assertTrue(target.is_relative_to(snippets_root), f"Ref escapes snippets/: {ref}")
                 self.assertTrue(target.is_file(), f"Broken staged $ref: {ref}")
-                self.assertTrue(str(target).startswith(str(snippets_root)), f"Ref escapes snippets/: {ref}")
                 content = target.read_text(encoding="utf-8")
                 self.assertGreater(len(content.strip()), 0, f"Empty staged snippet: {ref}")
                 self.assertIn("DOODSTREAM_API_KEY", content, f"Missing DOODSTREAM_API_KEY in staged snippet: {ref}")

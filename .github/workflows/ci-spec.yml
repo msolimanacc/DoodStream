@@ -31,10 +31,10 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
 
       - name: Run spec and docs test suite
         run: python3 -m unittest discover -s spec/tests -v
 
       - name: Lint OpenAPI specification with Redocly
-        run: npx --yes @redocly/cli lint spec/openapi.yaml
+        run: npx --yes @redocly/cli@2 lint spec/openapi.yaml

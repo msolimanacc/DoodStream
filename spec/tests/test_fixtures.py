@@ -38,6 +38,8 @@ class FixturesTest(unittest.TestCase):
         self.assertEqual(len(entries), 33)
         names = {e["file"] for e in entries}
         self.assertEqual(names, EXPECTED_HAPPY | EXPECTED_QUIRK_ERROR)
+        actual_files = {p.name for p in FIXTURES_DIR.iterdir() if p.name != "manifest.json"}
+        self.assertEqual(actual_files, names, "Orphan or missing files in spec/fixtures/")
         for e in entries:
             self.assertIn(e["kind"], {"happy", "quirk", "error"})
             self.assertIn(e["format"], {"json", "text"})
