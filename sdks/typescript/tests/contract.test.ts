@@ -347,6 +347,36 @@ describe("contract tests — all 21 operations and all 33 canonical fixtures", (
     );
     const searchEmptyClient = new DoodStreamClient({ apiKey: API_KEY, fetch: searchEmptyStr.fetch, retryPolicy: { maxRetries: 0 } });
     expect(await searchEmptyClient.files.search("empty")).toEqual([]);
+
+    const searchNull = createMockFetch(() =>
+      jsonResponse(JSON.stringify({ msg: "OK", status: 200, server_time: "2026-01-01 00:00:00", result: null })),
+    );
+    const searchNullClient = new DoodStreamClient({ apiKey: API_KEY, fetch: searchNull.fetch, retryPolicy: { maxRetries: 0 } });
+    expect(await searchNullClient.files.search("empty")).toEqual([]);
+
+    const searchFalseStr = createMockFetch(() =>
+      jsonResponse(JSON.stringify({ msg: "OK", status: 200, server_time: "2026-01-01 00:00:00", result: " FALSE " })),
+    );
+    const searchFalseClient = new DoodStreamClient({ apiKey: API_KEY, fetch: searchFalseStr.fetch, retryPolicy: { maxRetries: 0 } });
+    expect(await searchFalseClient.files.search("empty")).toEqual([]);
+
+    const searchNonEmptyObj = createMockFetch(() =>
+      jsonResponse(JSON.stringify({ msg: "OK", status: 200, server_time: "2026-01-01 00:00:00", result: { foo: "bar" } })),
+    );
+    const searchNonEmptyObjClient = new DoodStreamClient({ apiKey: API_KEY, fetch: searchNonEmptyObj.fetch, retryPolicy: { maxRetries: 0 } });
+    await expect(searchNonEmptyObjClient.files.search("bad")).rejects.toBeInstanceOf(ApiError);
+
+    const searchUnexpectedStr = createMockFetch(() =>
+      jsonResponse(JSON.stringify({ msg: "OK", status: 200, server_time: "2026-01-01 00:00:00", result: "unexpected" })),
+    );
+    const searchUnexpectedStrClient = new DoodStreamClient({ apiKey: API_KEY, fetch: searchUnexpectedStr.fetch, retryPolicy: { maxRetries: 0 } });
+    await expect(searchUnexpectedStrClient.files.search("bad")).rejects.toBeInstanceOf(ApiError);
+
+    const searchRawBool = createMockFetch(() =>
+      jsonResponse(JSON.stringify({ msg: "OK", status: 200, server_time: "2026-01-01 00:00:00", result: true })),
+    );
+    const searchRawBoolClient = new DoodStreamClient({ apiKey: API_KEY, fetch: searchRawBool.fetch, retryPolicy: { maxRetries: 0 } });
+    await expect(searchRawBoolClient.files.search("bad")).rejects.toBeInstanceOf(ApiError);
   });
 
   it("maps error fixtures inside HTTP 200 and non-JSON HTML CDN errors to typed errors", async () => {
@@ -364,6 +394,60 @@ describe("contract tests — all 21 operations and all 33 canonical fixtures", (
       expect(err).toBeInstanceOf(RateLimitError);
       expect((err as RateLimitError).status).toBe(429);
       expect((err as RateLimitError).retryAfterMs).toBe(3000);
+    }
+
+    const missingStatusAuth = createMockFetch(() =>
+      jsonResponse(JSON.stringify({ msg: "Invalid key" }), 200),
+    );
+    const missingStatusAuthClient = new DoodStreamClient({
+      apiKey: API_KEY,
+      fetch: missingStatusAuth.fetch,
+      retryPolicy: { maxRetries: 0 },
+    });
+    await expect(missingStatusAuthClient.remoteUpload.restartErrors()).rejects.toBeInstanceOf(AuthenticationError);
+
+    const missingStatusEmpty = createMockFetch(() => jsonResponse(JSON.stringify({}), 200));
+    const missingStatusEmptyClient = new DoodStreamClient({
+      apiKey: API_KEY,
+      fetch: missingStatusEmpty.fetch,
+      retryPolicy: { maxRetries: 0 },
+    });
+    await expect(missingStatusEmptyClient.account.getStats()).rejects.toBeInstanceOf(ApiError);
+    await expect(missingStatusEmptyClient.files.search("empty")).rejects.toBeInstanceOf(ApiError);
+
+    const missingStatusSecret = createMockFetch(() =>
+      jsonResponse(JSON.stringify({ msg: `Bad request for key ${API_KEY}` }), 200),
+    );
+    const missingStatusSecretClient = new DoodStreamClient({
+      apiKey: API_KEY,
+      fetch: missingStatusSecret.fetch,
+      retryPolicy: { maxRetries: 0 },
+    });
+    try {
+      await missingStatusSecretClient.remoteUpload.restartErrors();
+      expect.unreachable("should throw ApiError");
+    } catch (err) {
+      expect(err).toBeInstanceOf(ApiError);
+      const apiErr = err as ApiError;
+      expect(apiErr.status).toBe(200);
+      expect(apiErr.message).not.toContain(API_KEY);
+      expect(apiErr.bodySnippet).not.toContain(API_KEY);
+    }
+
+    const http500NoEnvelope = createMockFetch(() =>
+      jsonResponse(JSON.stringify({ error: "upstream failure" }), 500),
+    );
+    const http500Client = new DoodStreamClient({
+      apiKey: API_KEY,
+      fetch: http500NoEnvelope.fetch,
+      retryPolicy: { maxRetries: 0 },
+    });
+    try {
+      await http500Client.account.getInfo();
+      expect.unreachable("should throw ApiError");
+    } catch (err) {
+      expect(err).toBeInstanceOf(ApiError);
+      expect((err as ApiError).status).toBe(500);
     }
 
     const htmlErr = createMockFetch(() =>

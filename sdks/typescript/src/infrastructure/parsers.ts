@@ -307,14 +307,21 @@ export function parseSearchVideos(response: HttpResponse, apiKey: string): FileL
   const env = parseAndValidateEnvelope(response, apiKey);
   const raw = env.root.result;
   // Quirk #7: docs show "true", some responses return {}, "", or null; live API returns array
-  if (raw === null || raw === undefined || raw === "" || typeof raw === "boolean") {
+  if (raw === null || raw === undefined) {
     return [];
   }
   if (typeof raw === "string") {
-    return [];
+    const normalized = raw.trim().toLowerCase();
+    if (normalized === "" || normalized === "true" || normalized === "false") {
+      return [];
+    }
+    throw unexpectedShapeError("Expected array or empty placeholder for search/videos result.", response, apiKey);
   }
   if (isObject(raw)) {
-    return [];
+    if (Object.keys(raw).length === 0) {
+      return [];
+    }
+    throw unexpectedShapeError("Expected array or empty placeholder for search/videos result.", response, apiKey);
   }
   if (!Array.isArray(raw)) {
     throw unexpectedShapeError("Expected array or empty placeholder for search/videos result.", response, apiKey);
@@ -379,9 +386,22 @@ function parseAndValidateEnvelope(response: HttpResponse, apiKey: string): Parse
     envelopeStatus !== undefined && envelopeStatus !== 200 ? envelopeStatus : response.statusCode;
 
   const isHttpOk = response.statusCode >= 200 && response.statusCode < 300;
-  const isEnvelopeOk = envelopeStatus === undefined ? isHttpOk : envelopeStatus === 200;
+  if (isHttpOk && envelopeStatus === undefined) {
+    const snippet = createRedactedSnippet(response.body, apiKey);
+    const errorMessage = msg
+      ? `DoodStream API response is missing numeric 'status' field (HTTP ${response.statusCode}): ${msg}`
+      : `DoodStream API response is missing numeric 'status' field (HTTP ${response.statusCode}).`;
+    throwMappedError(
+      response.statusCode,
+      errorMessage,
+      msg || undefined,
+      serverTime ?? undefined,
+      snippet,
+      response.retryAfterMs,
+    );
+  }
 
-  if (!isHttpOk || !isEnvelopeOk) {
+  if (!isHttpOk || envelopeStatus !== 200) {
     const snippet = createRedactedSnippet(response.body, apiKey);
     const errorMessage = msg
       ? `DoodStream API error (${effectiveStatus}): ${msg}`
@@ -398,7 +418,7 @@ function parseAndValidateEnvelope(response: HttpResponse, apiKey: string): Parse
 
   return {
     root: parsed,
-    status: envelopeStatus ?? response.statusCode,
+    status: envelopeStatus,
     msg,
     serverTime,
   };
