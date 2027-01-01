@@ -1,0 +1,21 @@
+{
+  "msg": "OK",
+  "server_time": "2017-08-11 04:30:07",
+  "status": 200,
+  "result": [
+    {
+      "download_url": "https://dood.to/d/xxx",
+      "single_img": "https://img.doodcdn.io/snaps/xxx.jpg",
+      "status": 200,
+      "filecode": "xxx",
+      "splash_img": "https://img.doodcdn.io/splash/xxx.jpg",
+      "canplay": 1,
+      "size": "123456",
+      "length": "123456",
+      "uploaded": "2017-08-11 04:30:07",
+      "protected_embed": "https://dood.to/e/yyy",
+      "protected_dl": "https://dood.to/d/zzz",
+      "title": "test_file"
+    }
+  ]
+}

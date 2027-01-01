@@ -1,0 +1,1999 @@
+openapi: "3.1.0"
+info:
+  title: DoodStream API
+  version: "1.0.0"
+  summary: Canonical OpenAPI 3.1.0 specification for the DoodStream HTTP API and multi-language SDKs.
+  description: |
+    Canonical OpenAPI 3.1.0 specification for all **21 DoodStream HTTP operations** across Account, Upload, Remote Upload, Folders, and Files.
+
+    - **Default API Base URL:** `https://doodapi.co/api` (configurable in every SDK when DoodStream rotates domains; trailing slash normalized away).
+    - **Default Embed Base URL:** `https://dood.so` (configurable in every SDK; trailing slash normalized away).
+    - **Authentication:** Query parameter `key={api_key}` on all standard `GET` endpoints. Local file uploads (`POST /upload/{node}`) hit the dynamic CDN upload server returned by `GET /upload/server` and authenticate using both a bare query string (`?{api_key}`) and the multipart form field `api_key`.
+    - **Rate Limit:** `10 requests/second`. Exceeding the limit returns `{"msg":"Too Many Requests","status":"429"}` (note the string status `"429"`).
+
+    ## Zero-Network Embed Extras URL Builders
+
+    All first-class SDKs also provide **3 zero-network Embed Extras URL builders** plus a composable helper. Each accepts a bare file code (`"xxx"`), a relative embed path (`"/e/xxx"`), or a full embed URL on any mirror host (e.g. `"https://dood.re/e/xxx"`), extracts the file code, and rewrites the origin to the configured `embedBaseUrl` without issuing any HTTP request:
+
+    1. `buildRemoteSplashUrl(fileCodeOrEmbedPath, posterUrl)` → `{embedBaseUrl}/e/{code}?c_poster={encoded}`
+    2. `buildRemoteSubtitlesUrl(fileCodeOrEmbedPath, subtitles)` → `{embedBaseUrl}/e/{code}?c1_file={encoded}&c1_label={encoded}&c2_file=...`
+    3. `buildRemoteSubtitleJsonUrl(fileCodeOrEmbedPath, subtitleJsonUrl)` → `{embedBaseUrl}/e/{code}?subtitle_json={encoded}`
+    4. `buildEmbedUrl(fileCodeOrEmbedPath, options)` → composable helper combining optional `posterUrl` with either `subtitles` OR `subtitleJsonUrl` (mutually exclusive; supplying both raises `ValidationError`).
+
+    ## Notable Upstream Wire Quirks
+
+    - **String-or-integer envelope `status`:** Normally `200`, but errors such as rate limiting may return `"429"`.
+    - **API-level errors inside HTTP 200:** Responses may return HTTP `200` with JSON `status` `403`, `404`, or `"429"`.
+    - **Account info typos & polymorphism:** `premim_expire` (fallback `premium_expire`) and `storage_left` as integer bytes, numeric string, or `"unlimited"`.
+    - **Empty stats object:** `GET /account/stats` returns `"result": {}` with `"msg": "Not enough reports data"` instead of `[]`.
+    - **String booleans & flags:** Rename/move endpoints return `"true"` or `true`; `canplay` and `public` arrive as `1`/`0`, `"1"`/`"0"`, or booleans.
+    - **Reserved keyword `"public"`:** File list items contain JSON key `"public"`, mapped to `isPublic` (or idiomatic equivalent) in SDKs.
+    - **Inconsistent ID & URL keys:** `file_code` vs `filecode`, `fld_id` vs `folder_id`, `protected_dl` vs `protected_download`.
+    - **`search/videos` polymorphic `result`:** Live API returns an array of `FileListItem` objects; legacy docs show `"true"` (SDKs also treat `{}`, `""`, or `null` as `[]`).
+    - **Missing/null `files` on `folder/list`:** Passing `only_folders=1` may omit `files` or set it to `null`.
+    - **Non-JSON CDN upload errors:** `POST /upload/{node}` may return HTML error pages (e.g. Cloudflare `502`) instead of JSON.
+  contact:
+    name: msolimanacc/DoodStream
+    url: https://github.com/msolimanacc/DoodStream
+  license:
+    name: MIT
+    identifier: MIT
+  x-scalar-sdk-installation:
+    - lang: csharp
+      description: |
+        .NET 10 LTS / .NET 11 STS (`DoodStream.Sdk`):
+        ```bash
+        dotnet add package DoodStream.Sdk
+        ```
+    - lang: node
+      description: |
+        TypeScript / Node.js 26 LTS, React Native 0.89 / Expo SDK 58 & Web (`@msolimanacc/doodstream-sdk`):
+        ```bash
+        npm install @msolimanacc/doodstream-sdk
+        ```
+    - lang: python
+      description: |
+        Python 3.12–3.15 (`doodstream-sdk`):
+        ```bash
+        pip install doodstream-sdk
+        # or
+        uv add doodstream-sdk
+        ```
+    - lang: go
+      description: |
+        Go 1.26–1.27 (`github.com/msolimanacc/DoodStream/sdks/go`):
+        ```bash
+        go get github.com/msolimanacc/DoodStream/sdks/go
+        ```
+    - lang: java
+      description: |
+        Java 21 & 25 LTS (`io.github.msolimanacc:doodstream-sdk`):
+        ```xml
+        <!-- Maven -->
+        <dependency>
+          <groupId>io.github.msolimanacc</groupId>
+          <artifactId>doodstream-sdk</artifactId>
+          <version>1.0.0</version>
+        </dependency>
+        ```
+        ```kotlin
+        // Gradle
+        implementation("io.github.msolimanacc:doodstream-sdk:1.0.0")
+        ```
+    - lang: php
+      description: |
+        PHP 8.4–8.6 (`msolimanacc/doodstream-sdk`):
+        ```bash
+        composer require msolimanacc/doodstream-sdk
+        ```
+    - lang: rust
+      description: |
+        Rust 2024 edition, MSRV 1.85 (`doodstream-sdk`):
+        ```bash
+        cargo add doodstream-sdk
+        ```
+    - lang: ruby
+      description: |
+        Ruby 3.4–4.1 (`doodstream-sdk`):
+        ```bash
+        gem install doodstream-sdk
+        ```
+    - lang: elixir
+      description: |
+        Elixir 1.18–1.20 / OTP 27–29 (`doodstream_sdk`):
+        ```elixir
+        # mix.exs
+        def deps do
+          [
+            {:doodstream_sdk, "~> 1.0"}
+          ]
+        end
+        ```
+    - lang: kotlin
+      description: |
+        Kotlin 2.5 Full KMP — Android / JVM / Apple Darwin (`io.github.msolimanacc:doodstream-sdk-kotlin`):
+        ```kotlin
+        // Gradle (KMP commonMain)
+        implementation("io.github.msolimanacc:doodstream-sdk-kotlin:1.0.0")
+        ```
+    - lang: swift
+      description: |
+        Swift 6.4 — Apple platforms & Linux (`DoodStreamSDK`):
+        ```swift
+        // Package.swift
+        dependencies: [
+          .package(url: "https://github.com/msolimanacc/DoodStream.git", from: "1.0.0")
+        ]
+        // target dependency: "DoodStreamSDK"
+        ```
+    - lang: dart
+      description: |
+        Dart 3.14 / Flutter 3.50 (`doodstream_sdk`):
+        ```bash
+        dart pub add doodstream_sdk
+        ```
+servers:
+  - url: https://doodapi.co/api
+    description: Default DoodStream API base URL (configurable in SDKs if DoodStream rotates domains).
+security:
+  - apiKeyQuery: []
+tags:
+  - name: Account
+    description: Account profile, balance, storage quota, daily earning statistics, and DMCA reports.
+  - name: Upload
+    description: Dynamic upload server discovery, streaming multipart local uploads, and server-side file cloning.
+  - name: Remote Upload
+    description: URL-based remote transfer queuing, status tracking, slot quotas, and queue maintenance actions.
+  - name: Folders
+    description: Create, rename, and list folders and their immediate contents.
+  - name: Files
+    description: Paginated file listing, status checks, metadata, thumbnails/images, rename, move, and search.
+paths:
+  /account/info:
+    get:
+      operationId: getAccountInfo
+      tags:
+        - Account
+      summary: Get account info
+      description: |
+        Retrieves account email, balance, storage usage/remaining quota, and premium expiration timestamp.
+
+        **Quirks:** Upstream returns `premim_expire` (typo; SDKs fall back to `premium_expire`), numeric string `storage_used`, and `storage_left` as an integer, numeric string, or `"unlimited"`.
+      responses:
+        "200":
+          description: Account profile and storage quota.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountInfoResponse"
+              examples:
+                standard:
+                  summary: Standard account info
+                  value:
+                    msg: "OK"
+                    server_time: "2017-08-11 04:30:07"
+                    status: 200
+                    result:
+                      email: "email@test.com"
+                      balance: "0.00000"
+                      storage_used: "24186265"
+                      storage_left: 128824832615
+                      premim_expire: "2025-10-24 21:00:00"
+                unlimited:
+                  summary: Unlimited storage account
+                  value:
+                    msg: "OK"
+                    server_time: "2017-08-11 04:30:07"
+                    status: 200
+                    result:
+                      email: "email@test.com"
+                      balance: "12.50000"
+                      storage_used: "24186265"
+                      storage_left: "unlimited"
+                      premim_expire: "2027-12-31 23:59:59"
+        "403":
+          $ref: "#/components/responses/InvalidKey"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      x-codeSamples:
+        - lang: shell
+          label: cURL
+          source:
+            $ref: "./snippets/curl/getAccountInfo.sh"
+
+  /account/stats:
+    get:
+      operationId: getAccountStats
+      tags:
+        - Account
+      summary: Get account reports
+      description: |
+        Retrieves daily downloads, views, and earnings reports for the account.
+
+        **Quirks:** When there is not enough report data, DoodStream returns `"msg": "Not enough reports data"` with `"result": {}` (an empty object instead of `[]`). Monetary values are exact decimal strings such as `"0.00000"`.
+      parameters:
+        - name: last
+          in: query
+          required: false
+          description: Show stats for the last `x` days.
+          schema:
+            type: integer
+            minimum: 1
+        - name: from_date
+          in: query
+          required: false
+          description: Start date in `YYYY-MM-DD` format.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            examples:
+              - "2017-08-11"
+        - name: to_date
+          in: query
+          required: false
+          description: End date in `YYYY-MM-DD` format.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            examples:
+              - "2017-08-12"
+      responses:
+        "200":
+          description: Daily account statistics array (or `{}` when insufficient data).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountStatsResponse"
+              examples:
+                reports:
+                  summary: Daily stats array
+                  value:
+                    msg: "OK"
+                    server_time: "2017-08-11 04:30:07"
+                    status: 200
+                    result:
+                      - profit_views: "0.00000"
+                        downloads: "0"
+                        views: "0"
+                        day: "2017-08-11"
+                        profit_total: "0.00000"
+                emptyObject:
+                  summary: Not enough reports data quirk
+                  value:
+                    msg: "Not enough reports data"
+                    server_time: "2017-08-11 04:30:07"
+                    status: 200
+                    result: {}
+        "403":
+          $ref: "#/components/responses/InvalidKey"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      x-codeSamples:
+        - lang: shell
+          label: cURL
+          source:
+            $ref: "./snippets/curl/getAccountStats.sh"
+
+  /dmca/list:
+    get:
+      operationId: getDmcaList
+      tags:
+        - Account
+      summary: Get DMCA list
+      description: Lists videos reported and disabled under DMCA takedown notices.
+      parameters:
+        - name: per_page
+          in: query
+          required: false
+          description: Maximum number of results per page (upstream default is `500`).
+          schema:
+            type: integer
+            minimum: 1
+            default: 500
+        - name: page
+          in: query
+          required: false
+          description: Pagination page number.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: List of DMCA-reported files.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DmcaListResponse"
+              example:
+                msg: "OK"
+                server_time: "2017-08-11 04:30:07"
+                status: 200
+                result:
+                  - reported_on: "2017-08-11 04:30:07"
+                    protected_download: "yyy"
+                    protected_embed: "zzz"
+                    file_code: "xxx"
+                    fld_id: "0"
+                    disabled_on: "2017-08-11 05:00:07"
+        "403":
+          $ref: "#/components/responses/InvalidKey"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      x-codeSamples:
+        - lang: shell
+          label: cURL
+          source:
+            $ref: "./snippets/curl/getDmcaList.sh"
+
+  /upload/server:
+    get:
+      operationId: getUploadServer
+      tags:
+        - Upload
+      summary: Get upload server
+      description: |
+        Step 1 of the two-step local video upload flow. Returns a dynamic CDN upload URL (for example, `https://xxx.cloudatacdn.com/upload/01`) to use with `POST /upload/{node}`.
+      responses:
+        "200":
+          description: Dynamic upload server URL.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadServerResponse"
+              example:
+                msg: "OK"
+                server_time: "2017-08-11 04:30:07"
+                status: 200
+                result: "https://xxx.cloudatacdn.com/upload/01"
+        "403":
+          $ref: "#/components/responses/InvalidKey"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      x-codeSamples:
+        - lang: shell
+          label: cURL
+          source:
+            $ref: "./snippets/curl/getUploadServer.sh"
+
+  /upload/{node}:
+    post:
+      operationId: uploadLocalFile
+      tags:
+        - Upload
+      summary: Upload local file
+      description: |
+        Step 2 of the two-step local video upload flow. Sends a streaming `multipart/form-data` POST to the dynamic upload server URL returned by `GET /upload/server`.
+
+        **Authentication override:** Unlike standard `GET` API calls, this endpoint does **not** use `?key={api_key}` (`security: []`). Instead, append the bare API key as the query string (`POST {uploadServerUrl}?{api_key}`) **and** include the `api_key` multipart form field.
+
+        **Quirks:** Upstream uses `filecode` (no underscore) and `protected_dl` (abbreviated). CDN proxies may return non-JSON HTML error pages (e.g. Cloudflare `502`). SDKs stream uploads without buffering whole files into RAM and only retry on `429` when the caller provides a replayable source.
+      security: []
+      servers:
+        - url: "{uploadServerOrigin}"
+          description: Dynamic CDN upload server origin returned by `GET /upload/server`.
+          variables:
+            uploadServerOrigin:
+              default: "https://xxx.cloudatacdn.com"
+              description: Scheme and host portion of the URL returned by `GET /upload/server`.
+      parameters:
+        - name: node
+          in: path
+          required: true
+          description: Upload node segment from the URL returned by `GET /upload/server` (for example, `"01"` from `https://xxx.cloudatacdn.com/upload/01`).
+          schema:
+            type: string
+            default: "01"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - api_key
+                - file
+              properties:
+                api_key:
+                  type: string
+                  description: DoodStream API key (also sent as bare query string `?{api_key}`).
+                file:
+                  type: string
+                  format: binary
+                  description: Video file stream to upload.
+                fld_id:
+                  type: string
+                  description: Optional destination folder ID.
+      responses:
+        "200":
+          description: Uploaded file metadata array.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadLocalFileResponse"
+              example:
+                msg: "OK"
+                server_time: "2017-08-11 04:30:07"
+                status: 200
+                result:
+                  - download_url: "https://dood.to/d/xxx"
+                    single_img: "https://img.doodcdn.io/snaps/xxx.jpg"
+                    status: 200
+                    filecode: "xxx"
+                    splash_img: "https://img.doodcdn.io/splash/xxx.jpg"
+                    canplay: 1
+                    size: "123456"
+                    length: "123456"
+                    uploaded: "2017-08-11 04:30:07"
+                    protected_embed: "https://dood.to/e/yyy"
+                    protected_dl: "https://dood.to/d/zzz"
+                    title: "test_file"
+        "403":
+          $ref: "#/components/responses/InvalidKey"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "502":
+          $ref: "#/components/responses/UploadCdnError"
+      x-codeSamples:
+        - lang: shell
+          label: cURL
+          source:
+            $ref: "./snippets/curl/uploadLocalFile.sh"
+
+  /file/clone:
+    get:
+      operationId: cloneFile
+      tags:
+        - Upload
+      summary: Copy or clone a video
+      description: |
+        Clones an existing DoodStream video into the authenticated account, optionally placing it in a target folder.
+
+        **Quirks:** Uses `filecode` (no underscore) and `protected_download` (full spelling).
+      parameters:
+        - $ref: "#/components/parameters/FileCodeParam"
+        - $ref: "#/components/parameters/FolderIdOptionalParam"
+      responses:
+        "200":
+          description: Cloned file details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CloneFileResponse"
+              example:
+                msg: "OK"
+                server_time: "2017-08-11 04:30:07"
+                status: 200
+                result:
+                  embed_url: "https://dood.la/e/xxx"
+                  download_url: "https://dood.la/d/xxx"
+                  protected_download: "https://dood.la/d/yyy"
+                  protected_embed: "https://dood.la/e/zzz"
+                  filecode: "xxx"
+        "403":
+          $ref: "#/components/responses/InvalidKey"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      x-codeSamples:
+        - lang: shell
+          label: cURL
+          source:
+            $ref: "./snippets/curl/cloneFile.sh"
+
+  /upload/url:
+    get:
+      operationId: addRemoteUpload
+      tags:
+        - Remote Upload
+      summary: Add remote upload URL
+      description: |
+        Queues a video download from a direct remote URL.
+
+        **Quirks:** Slot counts (`total_slots`, `used_slots`) and `new_title` sit at the top level of the JSON envelope alongside `result.filecode`.
+      parameters:
+        - name: url
+          in: query
+          required: true
+          description: Direct URL of the remote video to upload.
+          schema:
+            type: string
+            format: uri
+        - $ref: "#/components/parameters/FolderIdOptionalParam"
+        - name: new_title
+          in: query
+          required: false
+          description: Optional title override for the uploaded video.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Queued remote upload details and account slot usage.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RemoteUploadAddResponse"
+              example:
+                msg: "OK"
+                server_time: "2017-08-11 04:30:07"
+                new_title: ""
+                status: 200
+                total_slots: "100"
+                result:
+                  filecode: "98zukoh5jqiw"
+                used_slots: "0"
+        "403":
+          $ref: "#/components/responses/InvalidKey"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      x-codeSamples:
+        - lang: shell
+          label: cURL
+          source:
+            $ref: "./snippets/curl/addRemoteUpload.sh"
+
+  /urlupload/list:
+    get:
+      operationId: listRemoteUploads
+      tags:
+        - Remote Upload
+      summary: List remote uploads
+      description: |
+        Lists queued and active remote upload jobs.
+
+        **Quirks:** Uses `file_code` (snake_case) and `folder_id` (instead of `fld_id`), with byte counts serialized as numeric strings.
+      responses:
+        "200":
+          description: Active and queued remote upload items.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RemoteUploadListResponse"
+              example:
+                msg: "OK"
+                server_time: "2017-08-11 04:30:07"
+                status: 200
+                result:
+                  - bytes_total: "0"
+                    created: "2017-08-11 04:30:07"
+                    remote_url: "https://dropbox.com/hukbasd7k3fd"
+                    status: "working"
+                    file_code: "98zukoh5jqiw"
+                    bytes_downloaded: "0"
+                    folder_id: "0"
+        "403":
+          $ref: "#/components/responses/InvalidKey"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      x-codeSamples:
+        - lang: shell
+          label: cURL
+          source:
+            $ref: "./snippets/curl/listRemoteUploads.sh"
+
+  /urlupload/status:
+    get:
+      operationId: getRemoteUploadStatus
+      tags:
+        - Remote Upload
+      summary: Get remote upload status
+      description: |
+        Retrieves the status of a specific remote upload job by `file_code`.
+
+        **Quirks:** Returns the same `RemoteUploadItem[]` shape as `GET /urlupload/list` with `folder_id` and numeric string byte counts.
+      parameters:
+        - $ref: "#/components/parameters/FileCodeParam"
+      responses:
+        "200":
+          description: Matching remote upload status entries.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RemoteUploadListResponse"
+              example:
+                msg: "OK"
+                server_time: "2017-08-11 04:30:07"
+                status: 200
+                result:
+                  - bytes_total: "0"
+                    created: "2017-08-11 04:30:07"
+                    remote_url: "https://dropbox.com/hukbasd7k3fd"
+                    status: "working"
+                    file_code: "hjsnr087johj"
+                    bytes_downloaded: "0"
+                    folder_id: "0"
+        "403":
+          $ref: "#/components/responses/InvalidKey"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      x-codeSamples:
+        - lang: shell
+          label: cURL
+          source:
+            $ref: "./snippets/curl/getRemoteUploadStatus.sh"
+
+  /urlupload/slots:
+    get:
+      operationId: getRemoteUploadSlots
+      tags:
+        - Remote Upload
+      summary: Get remote upload slots
+      description: |
+        Retrieves total and currently used remote upload slots.
+
+        **Quirks:** `total_slots` and `used_slots` are numeric strings at the top level of the envelope (no `result` wrapper).
+      responses:
+        "200":
+          description: Remote upload slot quota and usage.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RemoteUploadSlotsResponse"
+              example:
+                msg: "OK"
+                server_time: "2017-08-11 04:30:07"
+                status: 200
+                total_slots: "100"
+                used_slots: "10"
+        "403":
+          $ref: "#/components/responses/InvalidKey"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      x-codeSamples:
+        - lang: shell
+          label: cURL
+          source:
+            $ref: "./snippets/curl/getRemoteUploadSlots.sh"
+
+  /urlupload/actions:
+    get:
+      operationId: performRemoteUploadActions
+      tags:
+        - Remote Upload
+      summary: Perform remote upload actions
+      description: |
+        Restarts errored transfers, clears errored or all transfers, or deletes a specific remote upload by file code.
+
+        **Quirks:** Response envelope omits the `result` field and communicates the outcome via `msg`, `status`, and `server_time`.
+      parameters:
+        - name: restart_errors
+          in: query
+          required: false
+          description: Pass `1` to restart all errored remote uploads.
+          schema:
+            type: integer
+            enum:
+              - 0
+              - 1
+        - name: clear_errors
+          in: query
+          required: false
+          description: Pass `1` to clear all errored remote uploads.
+          schema:
+            type: integer
+            enum:
+              - 0
+              - 1
+        - name: clear_all
+          in: query
+          required: false
+          description: Pass `1` to clear all remote uploads from the queue.
+          schema:
+            type: integer
+            enum:
+              - 0
+              - 1
+        - name: delete_code
+          in: query
+          required: false
+          description: File code of a single remote upload transfer to delete.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Action acknowledgement envelope (without `result`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RemoteUploadActionResponse"
+              example:
+                msg: "Errors restarted"
+                server_time: "2017-08-11 04:30:07"
+                status: 200
+        "403":
+          $ref: "#/components/responses/InvalidKey"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      x-codeSamples:
+        - lang: shell
+          label: cURL
+          source:
+            $ref: "./snippets/curl/performRemoteUploadActions.sh"
+
+  /folder/create:
+    get:
+      operationId: createFolder
+      tags:
+        - Folders
+      summary: Create a folder
+      description: Creates a new folder at the root level or nested under `parent_id`.
+      parameters:
+        - name: name
+          in: query
+          required: true
+          description: Name of the folder to create.
+          schema:
+            type: string
+        - name: parent_id
+          in: query
+          required: false
+          description: Optional parent folder ID.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Created folder identifier.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FolderCreateResponse"
+              example:
+                msg: "OK"
+                server_time: "2017-08-11 04:30:07"
+                status: 200
+                result:
+                  fld_id: "1234567"
+        "403":
+          $ref: "#/components/responses/InvalidKey"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      x-codeSamples:
+        - lang: shell
+          label: cURL
+          source:
+            $ref: "./snippets/curl/createFolder.sh"
+
+  /folder/rename:
+    get:
+      operationId: renameFolder
+      tags:
+        - Folders
+      summary: Rename a folder
+      description: |
+        Renames an existing folder by `fld_id`.
+
+        **Quirks:** Upstream may return JSON boolean `true` or string `"true"` in `result`.
+      parameters:
+        - $ref: "#/components/parameters/FolderIdRequiredParam"
+        - name: name
+          in: query
+          required: true
+          description: New folder name.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Boolean or string boolean result confirming the rename.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BooleanStringResultResponse"
+              examples:
+                booleanTrue:
+                  summary: JSON boolean true
+                  value:
+                    msg: "OK"
+                    server_time: "2017-08-11 04:30:07"
+                    status: 200
+                    result: true
+                stringTrue:
+                  summary: String boolean "true" quirk
+                  value:
+                    msg: "OK"
+                    server_time: "2017-08-11 04:30:07"
+                    status: 200
+                    result: "true"
+        "403":
+          $ref: "#/components/responses/InvalidKey"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      x-codeSamples:
+        - lang: shell
+          label: cURL
+          source:
+            $ref: "./snippets/curl/renameFolder.sh"
+
+  /folder/list:
+    get:
+      operationId: listFolders
+      tags:
+        - Folders
+      summary: List folder contents
+      description: |
+        Lists child folders (and optionally files) inside `fld_id`.
+
+        **Quirks:** When `only_folders=1` is passed, `result.files` may be omitted or `null`; SDKs normalize missing/null lists to `[]`. File items also include reserved keyword `"public"`.
+      parameters:
+        - name: fld_id
+          in: query
+          required: false
+          description: Folder ID to list (`"0"` for root folder).
+          schema:
+            type: string
+            default: "0"
+        - name: only_folders
+          in: query
+          required: false
+          description: Pass `1` to return folders only (omitting files), or `0` to include files.
+          schema:
+            type: integer
+            enum:
+              - 0
+              - 1
+      responses:
+        "200":
+          description: Folder and file entries inside the requested folder.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FolderListResponse"
+              examples:
+                foldersAndFiles:
+                  summary: Folders and files
+                  value:
+                    msg: "OK"
+                    status: 200
+                    server_time: "2023-10-17 07:31:01"
+                    result:
+                      folders:
+                        - name: "Folder name"
+                          code: "67299gduj3"
+                          fld_id: "123"
+                      files:
+                        - download_url: "https://dood.to/d/xxx"
+                          single_img: "https://img.doodcdn.io/snaps/xxx.jpg"
+                          file_code: "xxx"
+                          canplay: 1
+                          length: "1234"
+                          views: "1"
+                          uploaded: "2017-08-11 04:30:07"
+                          public: "1"
+                          fld_id: "0"
+                          title: "test_file"
+                onlyFolders:
+                  summary: only_folders=1 with missing files key
+                  value:
+                    msg: "OK"
+                    status: 200
+                    server_time: "2023-10-17 07:31:01"
+                    result:
+                      folders:
+                        - name: "Folder name"
+                          code: "67299gduj3"
+                          fld_id: "123"
+        "403":
+          $ref: "#/components/responses/InvalidKey"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      x-codeSamples:
+        - lang: shell
+          label: cURL
+          source:
+            $ref: "./snippets/curl/listFolders.sh"
+
+  /file/list:
+    get:
+      operationId: listFiles
+      tags:
+        - Files
+      summary: List all files
+      description: |
+        Lists files in the account with pagination, folder filtering, and optional `created` timestamp/minutes filter.
+
+        **Quirks:** `results_total`, `length`, and `views` may be numeric strings; `public` is a reserved keyword mapped to `isPublic` in SDKs.
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: Pagination page number.
+          schema:
+            type: integer
+            minimum: 1
+        - name: per_page
+          in: query
+          required: false
+          description: Number of results per page (valid range `1..200`).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+        - $ref: "#/components/parameters/FolderIdOptionalParam"
+        - name: created
+          in: query
+          required: false
+          description: Filter videos uploaded after a timestamp (`"YYYY-MM-DD HH:MM:SS"`) or within the last non-negative integer number of minutes.
+          schema:
+            oneOf:
+              - type: string
+              - type: integer
+                minimum: 0
+      responses:
+        "200":
+          description: Paginated list of files.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileListResponse"
+              example:
+                msg: "OK"
+                server_time: "2017-08-11 04:30:07"
+                status: 200
+                result:
+                  total_pages: 1
+                  files:
+                    - download_url: "https://dood.to/d/xxx"
+                      single_img: "https://img.doodcdn.io/snaps/xxx.jpg"
+                      file_code: "xxx"
+                      canplay: 1
+                      length: "1234"
+                      views: "1"
+                      uploaded: "2017-08-11 04:30:07"
+                      public: "1"
+                      fld_id: "0"
+                      title: "test_file"
+                  results_total: "1"
+                  results: 1
+        "403":
+          $ref: "#/components/responses/InvalidKey"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      x-codeSamples:
+        - lang: shell
+          label: cURL
+          source:
+            $ref: "./snippets/curl/listFiles.sh"
+
+  /file/check:
+    get:
+      operationId: checkFileStatus
+      tags:
+        - Files
+      summary: Check file status
+      description: |
+        Checks availability status for one or more comma-separated file codes. (Replaces the incorrect `file/status` route used by legacy v1 libraries.)
+
+        **Quirks:** Uses `filecode` (no underscore).
+      parameters:
+        - $ref: "#/components/parameters/FileCodeListParam"
+      responses:
+        "200":
+          description: File availability statuses.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileCheckResponse"
+              example:
+                msg: "OK"
+                server_time: "2017-08-11 04:30:07"
+                status: 200
+                result:
+                  - status: "Active"
+                    filecode: "xxx"
+        "403":
+          $ref: "#/components/responses/InvalidKey"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      x-codeSamples:
+        - lang: shell
+          label: cURL
+          source:
+            $ref: "./snippets/curl/checkFileStatus.sh"
+
+  /file/info:
+    get:
+      operationId: getFileInfo
+      tags:
+        - Files
+      summary: Get file info
+      description: |
+        Retrieves detailed metadata for one or more comma-separated file codes.
+
+        **Quirks:** Uses `filecode` (no underscore), `protected_dl` (abbreviated), numeric string `size`/`views`/`length`, and empty string `""` for `last_view` when unviewed.
+      parameters:
+        - $ref: "#/components/parameters/FileCodeListParam"
+      responses:
+        "200":
+          description: Detailed file metadata entries.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileInfoResponse"
+              example:
+                msg: "OK"
+                server_time: "2017-08-11 04:30:07"
+                status: 200
+                result:
+                  - single_img: "https://img.doodcdn.io/snaps/xxx.jpg"
+                    status: 200
+                    filecode: "xxx"
+                    splash_img: "https://img.doodcdn.io/splash/xxx.jpg"
+                    canplay: 1
+                    size: "123456"
+                    views: "0"
+                    length: "123456"
+                    uploaded: "2017-08-11 04:30:07"
+                    last_view: ""
+                    protected_embed: "/e/yyy"
+                    protected_dl: "/d/zzz"
+                    title: "test_file"
+        "403":
+          $ref: "#/components/responses/InvalidKey"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      x-codeSamples:
+        - lang: shell
+          label: cURL
+          source:
+            $ref: "./snippets/curl/getFileInfo.sh"
+
+  /file/image:
+    get:
+      operationId: getFileImages
+      tags:
+        - Files
+      summary: Get file images
+      description: |
+        Retrieves snapshot, thumbnail, and splash image URLs for one or more comma-separated file codes.
+
+        **Quirks:** Uses `filecode` (no underscore).
+      parameters:
+        - $ref: "#/components/parameters/FileCodeListParam"
+      responses:
+        "200":
+          description: Image URLs for the requested files.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileImagesResponse"
+              example:
+                msg: "OK"
+                server_time: "2017-08-11 04:30:07"
+                status: 200
+                result:
+                  - status: 200
+                    filecode: "xxx"
+                    title: "test_file"
+                    single_img: "https://img.doodcdn.io/snaps/xxx.jpg"
+                    thumb_img: "https://img.doodcdn.io/thumbnails/xxx.jpg"
+                    splash_img: "https://img.doodcdn.io/splash/xxx.jpg"
+        "403":
+          $ref: "#/components/responses/InvalidKey"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      x-codeSamples:
+        - lang: shell
+          label: cURL
+          source:
+            $ref: "./snippets/curl/getFileImages.sh"
+
+  /file/rename:
+    get:
+      operationId: renameFile
+      tags:
+        - Files
+      summary: Rename a file
+      description: |
+        Updates the title of an existing video file.
+
+        **Quirks:** Upstream may return string `"true"` or JSON boolean `true` in `result`.
+      parameters:
+        - $ref: "#/components/parameters/FileCodeParam"
+        - name: title
+          in: query
+          required: true
+          description: New video title.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Boolean or string boolean result confirming the rename.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BooleanStringResultResponse"
+              example:
+                msg: "OK"
+                server_time: "2017-08-11 04:30:07"
+                status: 200
+                result: "true"
+        "403":
+          $ref: "#/components/responses/InvalidKey"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      x-codeSamples:
+        - lang: shell
+          label: cURL
+          source:
+            $ref: "./snippets/curl/renameFile.sh"
+
+  /file/move:
+    get:
+      operationId: moveFile
+      tags:
+        - Files
+      summary: Move a file
+      description: |
+        Moves an existing video file into folder `fld_id` (use `"0"` to move to the root folder).
+
+        **Quirks:** Upstream may return string `"true"` or JSON boolean `true` in `result`.
+      parameters:
+        - $ref: "#/components/parameters/FileCodeParam"
+        - $ref: "#/components/parameters/FolderIdRequiredParam"
+      responses:
+        "200":
+          description: Boolean or string boolean result confirming the move.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BooleanStringResultResponse"
+              example:
+                msg: "OK"
+                server_time: "2017-08-11 04:30:07"
+                status: 200
+                result: "true"
+        "403":
+          $ref: "#/components/responses/InvalidKey"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      x-codeSamples:
+        - lang: shell
+          label: cURL
+          source:
+            $ref: "./snippets/curl/moveFile.sh"
+
+  /search/videos:
+    get:
+      operationId: searchVideos
+      tags:
+        - Files
+      summary: Search videos
+      description: |
+        Searches videos in the account matching `search_term`.
+
+        **Quirks:** Live API responses return an array of `FileListItem` objects (including `"public"`). Upstream documentation erroneously shows `"result": "true"`, so SDKs gracefully normalize `"true"`, `""`, `{}`, or `null` to an empty list `[]`.
+      parameters:
+        - name: search_term
+          in: query
+          required: true
+          description: Search query text.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Matching video list (or legacy string quirk).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchVideosResponse"
+              examples:
+                liveArray:
+                  summary: Live array response
+                  value:
+                    msg: "OK"
+                    server_time: "2017-08-11 04:30:07"
+                    status: 200
+                    result:
+                      - download_url: "https://dood.to/d/xxx"
+                        single_img: "https://img.doodcdn.io/snaps/xxx.jpg"
+                        file_code: "xxx"
+                        canplay: 1
+                        length: "1234"
+                        views: "1"
+                        uploaded: "2017-08-11 04:30:07"
+                        public: "1"
+                        fld_id: "0"
+                        title: "test_file"
+                docQuirk:
+                  summary: Documented string "true" quirk
+                  value:
+                    msg: "OK"
+                    server_time: "2017-08-11 04:30:07"
+                    status: 200
+                    result: "true"
+        "403":
+          $ref: "#/components/responses/InvalidKey"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      x-codeSamples:
+        - lang: shell
+          label: cURL
+          source:
+            $ref: "./snippets/curl/searchVideos.sh"
+
+components:
+  securitySchemes:
+    apiKeyQuery:
+      type: apiKey
+      in: query
+      name: key
+      description: DoodStream API key passed as the `key` query parameter on standard API GET requests.
+  parameters:
+    FileCodeParam:
+      name: file_code
+      in: query
+      required: true
+      description: Opaque DoodStream file code.
+      schema:
+        type: string
+    FileCodeListParam:
+      name: file_code
+      in: query
+      required: true
+      description: Single opaque file code or comma-separated list of file codes.
+      schema:
+        type: string
+    FolderIdOptionalParam:
+      name: fld_id
+      in: query
+      required: false
+      description: Optional destination or filter folder ID (`"0"` for root).
+      schema:
+        type: string
+    FolderIdRequiredParam:
+      name: fld_id
+      in: query
+      required: true
+      description: Target folder ID (`"0"` for root).
+      schema:
+        type: string
+  responses:
+    InvalidKey:
+      description: 'Invalid or missing API key (DoodStream may also return `"status": 403` inside an HTTP `200` JSON body).'
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiEnvelope"
+          example:
+            msg: "Invalid key"
+            server_time: "2017-08-11 04:30:07"
+            status: 403
+    NotFound:
+      description: 'Requested resource not found (DoodStream may also return `"status": 404` inside an HTTP `200` JSON body).'
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiEnvelope"
+          example:
+            msg: "Not Found"
+            server_time: "2017-08-11 04:30:07"
+            status: 404
+    RateLimited:
+      description: Rate limit exceeded (10 requests/second). Upstream returns string `"429"` in `status` and may deliver it inside HTTP `200` or `429`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiEnvelope"
+          example:
+            msg: "Too Many Requests"
+            status: "429"
+    UploadCdnError:
+      description: Dynamic upload CDN returned a non-JSON HTML error page instead of a JSON envelope.
+      content:
+        text/html:
+          schema:
+            type: string
+          example: |
+            <!DOCTYPE html>
+            <html lang="en">
+            <head><title>502 Bad Gateway</title></head>
+            <body>
+            <center><h1>502 Bad Gateway</h1></center>
+            <hr><center>cloudflare</center>
+            </body>
+            </html>
+  schemas:
+    EnvelopeStatus:
+      oneOf:
+        - type: integer
+        - type: string
+      description: Envelope status code; normally integer `200`, but rate-limit and error responses may return numeric strings such as `"429"`.
+      examples:
+        - 200
+        - "429"
+    ApiEnvelope:
+      type: object
+      required:
+        - msg
+        - status
+      properties:
+        msg:
+          type: string
+          examples:
+            - "OK"
+        status:
+          $ref: "#/components/schemas/EnvelopeStatus"
+        server_time:
+          type: string
+          description: Server timestamp without guaranteed timezone offset.
+          examples:
+            - "2017-08-11 04:30:07"
+    IntOrNumericString:
+      oneOf:
+        - type: integer
+          format: int64
+        - type: string
+          pattern: "^[0-9]+$"
+      description: Integer count, byte size, duration, or slot count encoded upstream as either a JSON integer or numeric string.
+    FlagBoolean:
+      oneOf:
+        - type: integer
+          enum:
+            - 0
+            - 1
+        - type: string
+          enum:
+            - "0"
+            - "1"
+        - type: boolean
+      description: Boolean flag encoded upstream as `1`/`0`, `"1"`/`"0"`, or JSON boolean.
+    BooleanStringResultResponse:
+      type: object
+      required:
+        - msg
+        - status
+        - result
+      properties:
+        msg:
+          type: string
+          examples:
+            - "OK"
+        status:
+          $ref: "#/components/schemas/EnvelopeStatus"
+        server_time:
+          type: string
+          description: Server timestamp without guaranteed timezone offset.
+          examples:
+            - "2017-08-11 04:30:07"
+        result:
+          oneOf:
+            - type: string
+              enum:
+                - "true"
+                - "false"
+            - type: boolean
+          description: Mutation result returned upstream as either string `"true"` or JSON boolean `true`.
+          examples:
+            - "true"
+            - true
+    AccountInfo:
+      type: object
+      required:
+        - email
+        - balance
+        - storage_used
+        - storage_left
+      properties:
+        email:
+          type: string
+          format: email
+          examples:
+            - "email@test.com"
+        balance:
+          type: string
+          description: Exact decimal balance string to avoid floating-point rounding drift.
+          examples:
+            - "0.00000"
+        storage_used:
+          $ref: "#/components/schemas/IntOrNumericString"
+          description: Used storage in bytes.
+          examples:
+            - "24186265"
+        storage_left:
+          oneOf:
+            - type: integer
+              format: int64
+            - type: string
+          description: Remaining storage in bytes (integer or numeric string), or `"unlimited"`.
+          examples:
+            - 128824832615
+            - "128824832615"
+            - "unlimited"
+        premim_expire:
+          type:
+            - string
+            - "null"
+          description: Upstream typo for premium expiration timestamp (no timezone offset). SDKs map `premim_expire` with fallback to `premium_expire`.
+          examples:
+            - "2025-10-24 21:00:00"
+        premium_expire:
+          type:
+            - string
+            - "null"
+          description: Fallback field name if DoodStream corrects the upstream `premim_expire` typo.
+          examples:
+            - "2025-10-24 21:00:00"
+    AccountInfoResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApiEnvelope"
+        - type: object
+          required:
+            - result
+          properties:
+            result:
+              $ref: "#/components/schemas/AccountInfo"
+    AccountStat:
+      type: object
+      required:
+        - profit_views
+        - downloads
+        - views
+        - day
+        - profit_total
+      properties:
+        profit_views:
+          type: string
+          description: Exact decimal profit from views.
+          examples:
+            - "0.00000"
+        downloads:
+          $ref: "#/components/schemas/IntOrNumericString"
+          examples:
+            - "0"
+        views:
+          $ref: "#/components/schemas/IntOrNumericString"
+          examples:
+            - "0"
+        day:
+          type: string
+          description: Calendar day in `YYYY-MM-DD` format.
+          examples:
+            - "2017-08-11"
+        profit_total:
+          type: string
+          description: Exact decimal total profit.
+          examples:
+            - "0.00000"
+    AccountStatsResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApiEnvelope"
+        - type: object
+          required:
+            - result
+          properties:
+            result:
+              oneOf:
+                - type: array
+                  items:
+                    $ref: "#/components/schemas/AccountStat"
+                - type: object
+                  additionalProperties: true
+                  description: Empty object `{}` returned when upstream replies `"Not enough reports data"`.
+    DmcaItem:
+      type: object
+      required:
+        - reported_on
+        - protected_download
+        - protected_embed
+        - file_code
+        - fld_id
+        - disabled_on
+      properties:
+        reported_on:
+          type: string
+          examples:
+            - "2017-08-11 04:30:07"
+        protected_download:
+          type: string
+        protected_embed:
+          type: string
+        file_code:
+          type: string
+        fld_id:
+          type: string
+        disabled_on:
+          type: string
+          examples:
+            - "2017-08-11 05:00:07"
+    DmcaListResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApiEnvelope"
+        - type: object
+          required:
+            - result
+          properties:
+            result:
+              type: array
+              items:
+                $ref: "#/components/schemas/DmcaItem"
+    UploadServerResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApiEnvelope"
+        - type: object
+          required:
+            - result
+          properties:
+            result:
+              type: string
+              format: uri
+              description: Dynamic CDN upload URL for step 2 (`POST /upload/{node}?{api_key}`).
+              examples:
+                - "https://xxx.cloudatacdn.com/upload/01"
+    UploadedFile:
+      type: object
+      required:
+        - download_url
+        - single_img
+        - status
+        - filecode
+        - splash_img
+        - canplay
+        - size
+        - length
+        - uploaded
+        - protected_embed
+        - protected_dl
+        - title
+      properties:
+        download_url:
+          type: string
+          format: uri
+        single_img:
+          type: string
+          format: uri
+        status:
+          $ref: "#/components/schemas/EnvelopeStatus"
+        filecode:
+          type: string
+          description: File code (note no underscore upstream).
+        splash_img:
+          type: string
+          format: uri
+        canplay:
+          $ref: "#/components/schemas/FlagBoolean"
+        size:
+          $ref: "#/components/schemas/IntOrNumericString"
+          description: File size in bytes.
+        length:
+          $ref: "#/components/schemas/IntOrNumericString"
+          description: Video duration in seconds.
+        uploaded:
+          type: string
+          examples:
+            - "2017-08-11 04:30:07"
+        protected_embed:
+          type: string
+        protected_dl:
+          type: string
+          description: Protected download URL (abbreviated key name upstream).
+        title:
+          type: string
+    UploadLocalFileResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApiEnvelope"
+        - type: object
+          required:
+            - result
+          properties:
+            result:
+              type: array
+              items:
+                $ref: "#/components/schemas/UploadedFile"
+    ClonedFile:
+      type: object
+      required:
+        - embed_url
+        - download_url
+        - protected_download
+        - protected_embed
+        - filecode
+      properties:
+        embed_url:
+          type: string
+          format: uri
+        download_url:
+          type: string
+          format: uri
+        protected_download:
+          type: string
+          format: uri
+          description: Protected download URL (full key spelling upstream).
+        protected_embed:
+          type: string
+          format: uri
+        filecode:
+          type: string
+          description: Cloned file code (no underscore upstream).
+    CloneFileResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApiEnvelope"
+        - type: object
+          required:
+            - result
+          properties:
+            result:
+              $ref: "#/components/schemas/ClonedFile"
+    RemoteUploadAddResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApiEnvelope"
+        - type: object
+          required:
+            - new_title
+            - total_slots
+            - used_slots
+            - result
+          properties:
+            new_title:
+              type: string
+            total_slots:
+              $ref: "#/components/schemas/IntOrNumericString"
+              examples:
+                - "100"
+            used_slots:
+              $ref: "#/components/schemas/IntOrNumericString"
+              examples:
+                - "0"
+            result:
+              type: object
+              required:
+                - filecode
+              properties:
+                filecode:
+                  type: string
+                  description: Queued file code (no underscore upstream).
+    RemoteUploadItem:
+      type: object
+      required:
+        - bytes_total
+        - created
+        - remote_url
+        - status
+        - file_code
+        - bytes_downloaded
+        - folder_id
+      properties:
+        bytes_total:
+          $ref: "#/components/schemas/IntOrNumericString"
+          examples:
+            - "0"
+        created:
+          type: string
+          examples:
+            - "2017-08-11 04:30:07"
+        remote_url:
+          type: string
+          format: uri
+        status:
+          type: string
+          examples:
+            - "working"
+        file_code:
+          type: string
+        bytes_downloaded:
+          $ref: "#/components/schemas/IntOrNumericString"
+          examples:
+            - "0"
+        folder_id:
+          type: string
+          description: Folder ID (upstream uses `folder_id` here instead of `fld_id`).
+          examples:
+            - "0"
+    RemoteUploadListResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApiEnvelope"
+        - type: object
+          required:
+            - result
+          properties:
+            result:
+              type: array
+              items:
+                $ref: "#/components/schemas/RemoteUploadItem"
+    RemoteUploadSlotsResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApiEnvelope"
+        - type: object
+          required:
+            - total_slots
+            - used_slots
+          properties:
+            total_slots:
+              $ref: "#/components/schemas/IntOrNumericString"
+              examples:
+                - "100"
+            used_slots:
+              $ref: "#/components/schemas/IntOrNumericString"
+              examples:
+                - "10"
+    RemoteUploadActionResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApiEnvelope"
+      description: Action response envelope without a `result` field.
+    FolderCreateResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApiEnvelope"
+        - type: object
+          required:
+            - result
+          properties:
+            result:
+              type: object
+              required:
+                - fld_id
+              properties:
+                fld_id:
+                  type: string
+    FolderItem:
+      type: object
+      required:
+        - name
+        - code
+        - fld_id
+      properties:
+        name:
+          type: string
+        code:
+          type: string
+        fld_id:
+          type: string
+    FileListItem:
+      type: object
+      required:
+        - download_url
+        - single_img
+        - file_code
+        - canplay
+        - length
+        - views
+        - uploaded
+        - public
+        - fld_id
+        - title
+      properties:
+        download_url:
+          type: string
+          format: uri
+        single_img:
+          type: string
+          format: uri
+        file_code:
+          type: string
+        canplay:
+          $ref: "#/components/schemas/FlagBoolean"
+        length:
+          $ref: "#/components/schemas/IntOrNumericString"
+          examples:
+            - "1234"
+        views:
+          $ref: "#/components/schemas/IntOrNumericString"
+          examples:
+            - "1"
+        uploaded:
+          type: string
+          examples:
+            - "2017-08-11 04:30:07"
+        public:
+          $ref: "#/components/schemas/FlagBoolean"
+          description: Visibility flag (`"1"` / `"0"`). Reserved keyword in several languages; SDKs map this to `isPublic` (or idiomatic equivalent).
+          examples:
+            - "1"
+            - "0"
+        fld_id:
+          type: string
+          examples:
+            - "0"
+        title:
+          type: string
+    FolderListResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApiEnvelope"
+        - type: object
+          required:
+            - result
+          properties:
+            result:
+              type: object
+              properties:
+                folders:
+                  type:
+                    - array
+                    - "null"
+                  items:
+                    $ref: "#/components/schemas/FolderItem"
+                files:
+                  type:
+                    - array
+                    - "null"
+                  items:
+                    $ref: "#/components/schemas/FileListItem"
+                  description: Optional or `null` when `only_folders=1`; SDKs normalize missing/null values to `[]`.
+    FileListPage:
+      type: object
+      required:
+        - total_pages
+        - files
+        - results_total
+        - results
+      properties:
+        total_pages:
+          type: integer
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/FileListItem"
+        results_total:
+          $ref: "#/components/schemas/IntOrNumericString"
+          examples:
+            - "1"
+        results:
+          type: integer
+    FileListResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApiEnvelope"
+        - type: object
+          required:
+            - result
+          properties:
+            result:
+              $ref: "#/components/schemas/FileListPage"
+    FileStatusItem:
+      type: object
+      required:
+        - status
+        - filecode
+      properties:
+        status:
+          type: string
+          examples:
+            - "Active"
+        filecode:
+          type: string
+          description: File code (no underscore upstream).
+    FileCheckResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApiEnvelope"
+        - type: object
+          required:
+            - result
+          properties:
+            result:
+              type: array
+              items:
+                $ref: "#/components/schemas/FileStatusItem"
+    FileInfoItem:
+      type: object
+      required:
+        - single_img
+        - status
+        - filecode
+        - splash_img
+        - canplay
+        - size
+        - views
+        - length
+        - uploaded
+        - last_view
+        - protected_embed
+        - protected_dl
+        - title
+      properties:
+        single_img:
+          type: string
+          format: uri
+        status:
+          $ref: "#/components/schemas/EnvelopeStatus"
+        filecode:
+          type: string
+          description: File code (no underscore upstream).
+        splash_img:
+          type: string
+          format: uri
+        canplay:
+          $ref: "#/components/schemas/FlagBoolean"
+        size:
+          $ref: "#/components/schemas/IntOrNumericString"
+        views:
+          $ref: "#/components/schemas/IntOrNumericString"
+        length:
+          $ref: "#/components/schemas/IntOrNumericString"
+        uploaded:
+          type: string
+          examples:
+            - "2017-08-11 04:30:07"
+        last_view:
+          type:
+            - string
+            - "null"
+          description: Timestamp of last view, or empty string `""` when never viewed (SDKs normalize empty string to null).
+          examples:
+            - ""
+            - "2017-08-11 04:30:07"
+        protected_embed:
+          type: string
+        protected_dl:
+          type: string
+          description: Protected download URL or relative path (abbreviated key name upstream).
+        title:
+          type: string
+    FileInfoResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApiEnvelope"
+        - type: object
+          required:
+            - result
+          properties:
+            result:
+              type: array
+              items:
+                $ref: "#/components/schemas/FileInfoItem"
+    FileImageItem:
+      type: object
+      required:
+        - status
+        - filecode
+        - title
+        - single_img
+        - thumb_img
+        - splash_img
+      properties:
+        status:
+          $ref: "#/components/schemas/EnvelopeStatus"
+        filecode:
+          type: string
+          description: File code (no underscore upstream).
+        title:
+          type: string
+        single_img:
+          type: string
+          format: uri
+        thumb_img:
+          type: string
+          format: uri
+        splash_img:
+          type: string
+          format: uri
+    FileImagesResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApiEnvelope"
+        - type: object
+          required:
+            - result
+          properties:
+            result:
+              type: array
+              items:
+                $ref: "#/components/schemas/FileImageItem"
+    SearchVideosResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApiEnvelope"
+        - type: object
+          required:
+            - result
+          properties:
+            result:
+              oneOf:
+                - type: array
+                  items:
+                    $ref: "#/components/schemas/FileListItem"
+                - type: string
+                  description: Documented quirk where upstream may return `"true"` (or `""`) instead of an array; SDKs normalize non-array results to `[]`.
+                  examples:
+                    - "true"
+                    - ""

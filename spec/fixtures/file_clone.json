@@ -1,0 +1,12 @@
+{
+  "msg": "OK",
+  "server_time": "2017-08-11 04:30:07",
+  "status": 200,
+  "result": {
+    "embed_url": "https://dood.la/e/xxx",
+    "download_url": "https://dood.la/d/xxx",
+    "protected_download": "https://dood.la/d/yyy",
+    "protected_embed": "https://dood.la/e/zzz",
+    "filecode": "xxx"
+  }
+}

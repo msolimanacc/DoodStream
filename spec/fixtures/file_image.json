@@ -1,0 +1,15 @@
+{
+  "msg": "OK",
+  "server_time": "2017-08-11 04:30:07",
+  "status": 200,
+  "result": [
+    {
+      "status": 200,
+      "filecode": "xxx",
+      "title": "test_file",
+      "single_img": "https://img.doodcdn.io/snaps/xxx.jpg",
+      "thumb_img": "https://img.doodcdn.io/thumbnails/xxx.jpg",
+      "splash_img": "https://img.doodcdn.io/splash/xxx.jpg"
+    }
+  ]
+}

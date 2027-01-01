@@ -1,0 +1,16 @@
+{
+  "msg": "OK",
+  "server_time": "2017-08-11 04:30:07",
+  "status": 200,
+  "result": [
+    {
+      "bytes_total": "0",
+      "created": "2017-08-11 04:30:07",
+      "remote_url": "https://dropbox.com/hukbasd7k3fd",
+      "status": "working",
+      "file_code": "98zukoh5jqiw",
+      "bytes_downloaded": "0",
+      "folder_id": "0"
+    }
+  ]
+}

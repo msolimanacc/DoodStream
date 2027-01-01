@@ -1,0 +1,14 @@
+{
+  "msg": "OK",
+  "status": 200,
+  "result": {
+    "folders": [
+      {
+        "name": "Folder name",
+        "code": "67299gduj3",
+        "fld_id": "123"
+      }
+    ]
+  },
+  "server_time": "2023-10-17 07:31:01"
+}
