@@ -1,266 +1,103 @@
-# ![logo-s](https://user-images.githubusercontent.com/99098261/199379369-158b9439-0b5b-4521-ae7c-5103a8815892.png)
-# DoodStream C# .Net Core Lib
+# ![DoodStream](https://user-images.githubusercontent.com/99098261/199379369-158b9439-0b5b-4521-ae7c-5103a8815892.png)
 
-## Content Table
-[Manage Account](#account-info)\
-[Manage Upload](#manage-upload)\
-[Manage Remote Upload](#manage-remote-upload)\
-[Manage Folders](#manage-folders)\
-[Manage Files](#manage-files)\
-[Manage Extra](#manage-extra)
+# DoodStream Multi-Language SDK Monorepo
 
+Unified, Clean Architecture DoodStream SDK monorepo backed by a canonical OpenAPI 3.1.0 specification, shared contract test fixtures, static Scalar API documentation, and long-tail codegen configurations.
 
-## Account Info
-- Get Account Info
-- Get Account Stats
-- Get DMCA List
-```C#
-var info = new AccountAPI("key");
+- **Interactive API Reference (Scalar UI):** [`docs/api/index.html`](docs/api/index.html) ([hosting & self-hosted proxy guide](docs/api/README.md))
+- **Canonical OpenAPI 3.1.0 Spec:** [`spec/openapi.yaml`](spec/openapi.yaml)
+- **Shared Contract Fixtures:** [`spec/fixtures/manifest.json`](spec/fixtures/manifest.json)
+- **Long-Tail Codegen (OpenAPI Generator & Kiota):** [`spec/codegen/README.md`](spec/codegen/README.md)
+- **Architecture & Design Specification:** [`docs/superpowers/specs/2027-01-01-doodstream-sdk-design.md`](docs/superpowers/specs/2027-01-01-doodstream-sdk-design.md)
 
-// Get Account Info 
-info.GetAccountInfo();
+---
 
-// Get Account Stats
-info.GetAccountStats();
-/// <summary>
-/// Get Account Stats
-/// </summary>
-/// <param name="last">Last x days report</param>
-/// <param name="from_date">From date - YYYY-MM-DD</param>
-/// <param name="to_date">To date - YYYY-MM-DD</param>
-/// <returns>ReportsDto</returns>
-info.GetAccountStats(30, 2022-10-01, 2022-11-02); (optinal)
+## Milestone Status
 
-// Get DMCA List
-info.GetDMCAList();
-/// <summary>
-/// Get DMCA List
-/// </summary>
-/// <param name="per_page">Results per page (default 500)</param>
-/// <param name="page">Pagination</param>
-/// <returns>DMCADto</returns>
-info.GetDMCAList(25, 1); (optinal)
+| Milestone | Scope | Status |
+|---|---|---|
+| **Milestone 1** | OpenAPI 3.1.0 spec (`spec/openapi.yaml`), 33 shared JSON contract fixtures (`spec/fixtures/`), starter cURL snippets (`spec/snippets/`), long-tail codegen (`spec/codegen/`), Scalar UI (`docs/api/`), CI workflows, and root hub `README.md` | **Complete** |
+| **Milestone 2** | Tier-1 Backend SDKs (`sdks/csharp/`, `sdks/typescript/`, `sdks/python/`, `sdks/go/`) + legacy root v1 C# removal | Planned |
+| **Milestone 3** | Extended Backend SDKs (`sdks/java/`, `sdks/php/`, `sdks/rust/`, `sdks/ruby/`, `sdks/elixir/`) | Planned |
+| **Milestone 4** | Native Mobile & Cross-Platform SDKs (`sdks/kotlin/`, `sdks/swift/`, `sdks/dart/`) | Planned |
+
+---
+
+## SDK Support Matrix (12 First-Class SDKs)
+
+All targets are pinned to verified **January 2027 LTS / latest stable** runtimes and dependencies. Planned SDK directories under `sdks/` will be created in Milestones 2–4.
+
+### Backend SDKs (9)
+
+| Language & Path | Package Coordinate | Target Runtime (Jan 2027 LTS / Stable) | Core Stack | Milestone |
+|---|---|---|---|---|
+| **TypeScript / Node.js**<br>`sdks/typescript/` | `@msolimanacc/doodstream-sdk` | `Node >=24` → **Node 26 Active LTS (`26.15.1`)**, TS **`7.1.2`** | Native `fetch` (`undici 8.14.1`), `vitest 5.1.2` | Milestone 2 *(Planned)* |
+| **C# / .NET**<br>`sdks/csharp/` | `DoodStream.Sdk` (NuGet) | **`net10.0` LTS** (`10.0.16`, C# 14); **`net11.0` STS** (`11.0.1`, C# 15) | `Microsoft.Extensions.Http 10.0.16`, `System.Text.Json`, `xunit.v3 4.0.4` | Milestone 2 *(Planned)* |
+| **Python**<br>`sdks/python/` | `doodstream-sdk` (PyPI) | `>=3.12` → **Python 3.14 (`3.14.11`) / 3.15 (`3.15.3`)** | `httpx 0.29.0`, `pydantic 2.14.4`, `pytest 9.2.0` | Milestone 2 *(Planned)* |
+| **Go**<br>`sdks/go/` | `github.com/msolimanacc/DoodStream/sdks/go` | **`go 1.26`** → **Go `1.27.5`** (`v1.0.0`) | Stdlib `net/http`, `encoding/json`, `io.Pipe` + `mime/multipart` | Milestone 2 *(Planned)* |
+| **Java**<br>`sdks/java/` | `io.github.msolimanacc:doodstream-sdk` | **Java 21 LTS** → **Java 25 LTS (`25.0.5.1`)** | `java.net.http.HttpClient`, Jackson 3 LTS (`3.1.10`), JUnit 6 (`6.1.3`) | Milestone 3 *(Planned)* |
+| **PHP**<br>`sdks/php/` | `msolimanacc/doodstream-sdk` (Packagist) | `>=8.4` → **PHP 8.5 (`8.5.14`) / 8.6 (`8.6.1`)** | PSR-18 + `guzzlehttp/guzzle 8.9.1`, `phpunit/phpunit 13.5.7` | Milestone 3 *(Planned)* |
+| **Rust**<br>`sdks/rust/` | `doodstream-sdk` (crates.io) | MSRV **`1.85.0` (`edition = "2024"`)** → **`1.101.0`** | `reqwest 0.13.6`, `tokio 1.53.5` LTS, `serde 1.0.230`, `wiremock 0.6.5` | Milestone 3 *(Planned)* |
+| **Ruby**<br>`sdks/ruby/` | `doodstream-sdk` (RubyGems) | `>=3.4` → **Ruby 4.0 (`4.0.10`) / 4.1 (`4.1.0`)** | `faraday 2.17.0` + `faraday-multipart`, `rspec 3.13.2` + `webmock 6.0.0` | Milestone 3 *(Planned)* |
+| **Elixir**<br>`sdks/elixir/` | `doodstream_sdk` (Hex) | `~> 1.18` + OTP `27` → **Elixir `1.20.5` + OTP `28 / 29`** | `req 0.7.5`, built-in `JSON`, `ExUnit` + `Req.Test` (`plug 1.21.0`) | Milestone 3 *(Planned)* |
+
+### Native Mobile & Cross-Platform SDKs (3 + React Native / Expo)
+
+| Platform & Path | Package Coordinate | Target Runtime (Jan 2027 Stable) | Core Stack | Milestone |
+|---|---|---|---|---|
+| **Kotlin (Full KMP)**<br>`sdks/kotlin/` | `io.github.msolimanacc:doodstream-sdk-kotlin` | **Kotlin `2.5.0`**, Gradle `9.9.4`, AGP `9.5.3` (`minSdk 24`, `compileSdk 37`) | Ktor Client `3.6.3` (OkHttp & Darwin), `kotlinx.serialization 1.13.0`, `kotlinx.coroutines 1.11.0` | Milestone 4 *(Planned)* |
+| **Swift (Apple & Linux)**<br>`sdks/swift/` | `DoodStreamSDK` (SwiftPM) | **Swift `6.4.4`** (`swift-tools-version: 6.0`, strict `Sendable`) | `Foundation` / `FoundationNetworking`, `URLSession`, `Codable`, Swift Testing | Milestone 4 *(Planned)* |
+| **Dart / Flutter**<br>`sdks/dart/` | `doodstream_sdk` (pub.dev) | Pure Dart (`^3.8.0`), verified on **Dart `3.14.5` / Flutter `3.50.4`** | `http ^1.7.0`, `test ^1.34.0`, `lints ^6.1.0` | Milestone 4 *(Planned)* |
+| **React Native / Expo** | *(Covered by `@msolimanacc/doodstream-sdk`)* | **React Native `0.89.1` / Expo SDK `58` (`58.1.5`)** | Zero-`node:*` WinterCG core `"."` (`fetch`, `FormData`, `AbortController`) | Milestone 2 *(Planned)* |
+
+> **React Native & Expo Note:** `@msolimanacc/doodstream-sdk` keeps its main `"."` export free of `node:*` imports so React Native `0.89.1`, Expo SDK `58`, and browsers work without a separate native module (accepting `Blob | File | Uint8Array | ReadableStream<Uint8Array>` or prebuilt `FormData`). Node filesystem streaming (`uploadFileFromPath`) is isolated to the `"./node"` subpath.
+
+---
+
+## Clean Architecture Blueprint
+
+Every SDK follows the same three-layer dependency rule wired by a single composition root:
+
+```text
+Application (Services)  ──▶  Domain  ◀──  Infrastructure (Transport)
+          ▲                                         ▲
+          └────────── DoodStreamClient ─────────────┘
+                    (Composition Root)
 ```
 
+- **Domain:** Pure configuration (`DoodStreamConfig` with configurable `baseUrl` defaulting to `https://doodapi.co/api` and `embedBaseUrl` defaulting to `https://dood.so`), immutable unwrapped models `T`, `HttpTransport` port, and typed error hierarchy (`DoodStreamError` → `ValidationError`, `AuthenticationError`, `RateLimitError`, `NotFoundError`, `ApiError`, `NetworkError`).
+- **Application (Services):** Six focused services exposed on `DoodStreamClient` — `.account`, `.upload`, `.remoteUpload`, `.folders`, `.files`, and `.extras` — enforcing pre-flight `ValidationError` checks before network I/O.
+- **Infrastructure (Transport):** Native LTS HTTP client adapter, strict URL query encoding, streaming multipart uploads (no full-file RAM buffering), idempotency-safe `429` / `5xx` exponential backoff + jitter retry policy, API key redaction in errors/logs, and all upstream wire quirk normalizations (`premim_expire`, `storage_left: "unlimited"`, `account/stats` `{}` → `[]`, string `"429"` / `"true"` coercions, `"public"` keyword mapping, polymorphic `search/videos` payloads, and non-JSON upload CDN HTML errors).
 
-## Manage Upload
-- Get Server Upload URL
-- Copy/Clone File
-- To Do Solving by doodstream server errors
-- [ ] Upload File To Doodstream From IFormFile
-- [ ] Upload File To Doodstream From Path
+---
 
-```C#
-var upload = new UploadAPI("key");
+## Complete API Coverage (21 HTTP Operations + 4 Extras Helpers)
 
-//Get Server Upload URL
-upload.GetServerUrlUpload();
+| Service | Operations / Methods | Endpoints / Behavior |
+|---|---|---|
+| **Account (3)** | `getInfo`, `getStats`, `getDmcaList` | `GET /account/info`, `GET /account/stats`, `GET /dmca/list` |
+| **Upload (3 + orchestrator)** | `getUploadServer`, `uploadToServer`, `cloneFile`, `uploadFile` | `GET /upload/server`, `POST {uploadServerUrl}?{api_key}`, `GET /file/clone` |
+| **Remote Upload (5 + conveniences)** | `addLink`, `list`, `getStatus`, `getSlots`, `performActions` (`restartErrors`, `clearErrors`, `clearAll`, `deleteTransfer`) | `GET /upload/url`, `GET /urlupload/list`, `GET /urlupload/status`, `GET /urlupload/slots`, `GET /urlupload/actions` |
+| **Folders (3)** | `create`, `rename`, `list` | `GET /folder/create`, `GET /folder/rename`, `GET /folder/list` |
+| **Files (7)** | `list`, `checkStatus`, `getInfo`, `getImages`, `rename`, `move`, `search` | `GET /file/list`, `GET /file/check`, `GET /file/info`, `GET /file/image`, `GET /file/rename`, `GET /file/move`, `GET /search/videos` |
+| **Extras (3 builders + helper)** | `buildRemoteSplashUrl`, `buildRemoteSubtitlesUrl`, `buildRemoteSubtitleJsonUrl`, `buildEmbedUrl` | Zero-network URL builders rewriting any code, `/e/{code}`, or mirror URL to `embedBaseUrl` |
 
-//Copy / Clone your's or other's file
-upload.CopyFile("xxxxx");
+---
 
-/// <summary>
-/// Copy / Clone your's or other's file
-/// </summary>
-/// <param name="file_code">File Code</param>
-/// <param name="fld_id">Folder Id</param>
-/// <returns>CopyDto</returns>
-upload.CopyFile("xxxxx", "xxxxx");
+## Verification & Tooling
+
+Run the Milestone 1 specification, fixture, codegen, Scalar docs, workflow, and README contract suite from the repository root:
+
+```bash
+python3 -m unittest discover -s spec/tests -v
 ```
 
-## Manage Remote Upload
-- Add Link
-- Get Upload Link List
-- Get Upload Link Status
-- Get Remote Slots Info
-- Get Actions
+### Long-Tail Languages
 
-```c#
-var remote = new RemoteUploadAPI("key");
-/// <summary>
-/// Upload files using direct links
-/// </summary>
-/// <param name="url">URL to upload (ex:http,s://xyz.xyz/file.mp4)</param>
-/// <param name="fld_id">To upload inside a folder</param>
-/// <param name="new_title">To set new title</param>
-/// <returns></returns>
+Need a client in an unlisted language (C++, Scala, OCaml, Perl, Haskell, etc.)? See [`spec/codegen/README.md`](spec/codegen/README.md) for OpenAPI Generator and Microsoft Kiota configurations built from [`spec/openapi.yaml`](spec/openapi.yaml).
 
-remote.AddLinkAsync("http,s://xyz.xyz/file.mp4");
-remote.AddLinkAsync("http,s://xyz.xyz/file.mp4","xxx","New Video Title"); (optinal)
+---
 
-/// <summary>
-/// Remote Upload List & Status
-/// </summary>
-/// <returns>ListDto</returns>
+## Legacy C# v1.0.1 Transition Note
 
-remote.GetUploadLinkList();
-
-/// <summary>
-/// Remote Upload Status
-/// </summary>
-/// <param name="file_code">File Code</param>
-/// <returns>StatusDto</returns>
-
-remote.GetUploadLinkStatus("xxxxx");
-
-/// <summary>
-/// Get total & used remote upload slots
-/// </summary>
-/// <returns>SlotsDto</returns>
-
-remote.GetRemoteSlotsInfo();
-
-/// <summary>
-/// Perform various actions on remote upload
-/// </summary>
-/// <param name="restart_errors">Restart all errors Default 1 (1 or 0)</param>
-/// <param name="clear_errors">Clear all errors (1 or 0)</param>
-/// <param name="clear_all">Clear all (1 or 0)</param>
-/// <param name="delete_code">Delete a transfer, pass file_code (1 or 0)</param>
-/// <returns>ActionsDto</returns>
-
-remote.GetActions();
-remote.GetActions("0","1","1","1"); (optinal)
-```
-
-## Manage Folders
-- Greate Folder
-- Rename Folder
-
-```c#
-var folder = new ManageFolderAPI("key");
-
-/// <summary>
-/// Create a folder
-/// </summary>
-/// <param name="name">Name of the folder</param>
-/// <param name="parentId">Parent folder ID</param>
-/// <returns>CreateDto</returns>
-
-folder.CreateFolderAsync("My Videos");
-folder.CreateFolderAsync("My Videos","xxxx"); (optinal)
-
-/// <summary>
-/// Rename folder
-/// </summary>
-/// <param required name="folderId">folder Id</param>
-/// <param required name="newName">New Name</param>
-/// <returns>RenameDto</returns>
-
-folder.RenameFolderAsync("xxxx","New Folder Title");
-```
-
-## Manage Files
-- Dounload Files List
-- Check status of your file
-- Get file info
-- Get file splash, single or thumbnail image
-- Rename your file
-- Search your files
-
-```c#
-var file = new ManageFileAPI("key");
-
-/// <summary>
-/// Dounload Files List
-/// </summary>
-/// <param name="page">Page is Pagination (Ex: 1 or 2 or 3)</param>
-/// <param name="per_page">Per Page is Max videos per page (Ex: 10 or 20 or 50)</param>
-/// <param name="fld_id">Folder Id is Videos inside a folder</param>
-/// <returns>ListDlDto</returns>
-
-file.GetFileDounloadListAsync();
-file.GetFileDounloadListAsync("1","100","xxxx");
-
-/// <summary>
-/// Check status of your file
-/// Can you use more than one file_code (ex: file_code=xxxxxx,xxxxxx,xxxxxxx)
-/// </summary>
-/// <param name="file_code">File Code</param>
-/// <returns>StatusDto</returns>
-
-file.GetFileStatusAsync("xxxx");
-
-/// <summary>
-/// Get file info
-/// Can you use more than one file_code (ex: file_code=xxxxxx,xxxxxx,xxxxxxx)
-/// </summary>
-/// <param name="file_code">File Code</param>
-/// <returns>InfoDto</returns>
-
-file.GetFileInfoAsync("xxxx");
-
-/// <summary>
-/// Get file splash, single or thumbnail image
-/// Can you use more than one file_code (ex: file_code=xxxxxx,xxxxxx,xxxxxxx)
-/// </summary>
-/// <param name="file_code">File Code</param>
-/// <returns>ImageDto</returns>
-
-file.GetFileImagesAsync("xxxx");
-
-/// <summary>
-/// Rename your file
-/// </summary>
-/// <param name="file_code">File Code</param>
-/// <param name="title">New File Title</param>
-/// <returns>RenameDto</returns>
-
-file.RenameFileAsync("xxxx","New File Title");
-
-/// <summary>
-/// Search your files
-/// </summary>
-/// <param name="search_term">Search term</param>
-/// <returns></returns>
-
-file.SearchVideosAsync("video 1");
-```
-
-## Manage Extra
-- Load splash image via URL directly
-- Remote subtitle File
-- Remote subtitle JSON
-
-```C#
-// xxxx = file code you want generate extra
-var extra = new ManageExtraAPI("xxxx","key");
-
-/// <summary>
-/// Load splash image via URL directly
-/// ex: (https://dood.so/e/xxx?c_poster=https://example.com/image.jpg)
-/// </summary>
-/// <param name="imageUrl">Image URL to add as splash Image</param>
-/// <returns>Embed URL OR ""</returns>
-
-extra.RemoteSplashImage("https://example.com/image.jpg");
-
-/// <summary>
-/// Remote subtitle File
-/// Load multiple subtitles via URL directly
-/// ex: (https://dood.so/e/xxx?c1_file=https://example.com/sub.vtt&c1_label=English)
-/// </summary>
-/// <param name="fileURL">Subtitle URL (srt or vtt)</param>
-/// <param name="fileLable">Subtitle language or any lable</param>
-/// <returns>Embed Url With Subtitle or ""</returns>
-
-extra.RemoteSubTitleFile("https://example.com/sub.vtt","English");
-
-/// <summary>
-/// Remote subtitle JSON
-/// Load multiple subtitles via URL in JSON format
-/// ex: https://dood.so/e/xxx?subtitle_json=https://example.com/sub.json
-/// </summary>
-/// <param name="jsonURL"></param>
-/// <returns>Embed Url or ""</returns>
-
-extra.RemoteSubtitleJson("https://example.com/sub.json");
-```
-
-### Json Format
-```json
-[
- {"src":"https://example.com/name_en.vtt", "label":"English", default: true},
- {"src":"https://example.com/name_fr.vtt", "label":"French"}
-]
-```
+The legacy .NET 6 C# v1.0.1 projects (`DoodStream/`, `DoodStream.Console/`, and `DoodStream.sln`) remain untouched at the repository root during Milestone 1. They will be removed in **Milestone 2** once the new Clean Architecture `DoodStream.Sdk` v2 package in `sdks/csharp/` builds and passes all contract tests (v1.0.1 remains preserved in git history/tags).
