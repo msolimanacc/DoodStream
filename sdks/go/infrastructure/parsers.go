@@ -407,6 +407,13 @@ func parseObject(raw json.RawMessage, apiKey, label string) (map[string]json.Raw
 	return m, nil
 }
 
+func fieldParseError(field, apiKey string, err error) *domain.APIError {
+	return &domain.APIError{
+		Message: RedactAPIKey(fmt.Sprintf("invalid %s: %v", field, err), apiKey),
+		Status:  200,
+	}
+}
+
 func parseFileListItem(raw json.RawMessage, apiKey string) (domain.FileListItem, error) {
 	m, err := parseObject(raw, apiKey, "file list item")
 	if err != nil {
@@ -414,19 +421,19 @@ func parseFileListItem(raw json.RawMessage, apiKey string) (domain.FileListItem,
 	}
 	canPlay, err := readBool(m, "canplay")
 	if err != nil {
-		return domain.FileListItem{}, &domain.APIError{Message: fmt.Sprintf("invalid canplay: %v", err), Status: 200}
+		return domain.FileListItem{}, fieldParseError("canplay", apiKey, err)
 	}
 	length, err := readInt64(m, "length")
 	if err != nil {
-		return domain.FileListItem{}, &domain.APIError{Message: fmt.Sprintf("invalid length: %v", err), Status: 200}
+		return domain.FileListItem{}, fieldParseError("length", apiKey, err)
 	}
 	views, err := readInt64(m, "views")
 	if err != nil {
-		return domain.FileListItem{}, &domain.APIError{Message: fmt.Sprintf("invalid views: %v", err), Status: 200}
+		return domain.FileListItem{}, fieldParseError("views", apiKey, err)
 	}
 	isPublic, err := readBool(m, "public")
 	if err != nil {
-		return domain.FileListItem{}, &domain.APIError{Message: fmt.Sprintf("invalid public: %v", err), Status: 200}
+		return domain.FileListItem{}, fieldParseError("public", apiKey, err)
 	}
 	return domain.FileListItem{
 		DownloadURL: readString(m, "download_url"),
@@ -477,7 +484,7 @@ func ParseAccountInfo(resp *domain.HTTPResponse, apiKey string) (*domain.Account
 	}
 	storageUsed, err := readInt64(r, "storage_used")
 	if err != nil {
-		return nil, &domain.APIError{Message: fmt.Sprintf("invalid storage_used: %v", err), Status: 200}
+		return nil, fieldParseError("storage_used", apiKey, err)
 	}
 	var storageLeft *int64
 	var isUnlimited bool
@@ -490,14 +497,14 @@ func ParseAccountInfo(resp *domain.HTTPResponse, apiKey string) (*domain.Account
 			} else {
 				v, err := parseInt64Value(trimmed)
 				if err != nil {
-					return nil, &domain.APIError{Message: fmt.Sprintf("invalid storage_left: %v", err), Status: 200}
+					return nil, fieldParseError("storage_left", apiKey, err)
 				}
 				storageLeft = &v
 			}
 		} else {
 			v, err := parseInt64Value(trimmed)
 			if err != nil {
-				return nil, &domain.APIError{Message: fmt.Sprintf("invalid storage_left: %v", err), Status: 200}
+				return nil, fieldParseError("storage_left", apiKey, err)
 			}
 			storageLeft = &v
 		}
@@ -544,11 +551,11 @@ func ParseAccountStats(resp *domain.HTTPResponse, apiKey string) ([]domain.Accou
 		}
 		downloads, err := readInt64(m, "downloads")
 		if err != nil {
-			return nil, &domain.APIError{Message: fmt.Sprintf("invalid downloads: %v", err), Status: 200}
+			return nil, fieldParseError("downloads", apiKey, err)
 		}
 		views, err := readInt64(m, "views")
 		if err != nil {
-			return nil, &domain.APIError{Message: fmt.Sprintf("invalid views: %v", err), Status: 200}
+			return nil, fieldParseError("views", apiKey, err)
 		}
 		out = append(out, domain.AccountStat{
 			ProfitViews: readString(m, "profit_views"),
@@ -629,15 +636,15 @@ func ParseUploadedFiles(resp *domain.HTTPResponse, apiKey string) ([]domain.Uplo
 		status, _ := parseStatusCode(m["status"])
 		canPlay, err := readBool(m, "canplay")
 		if err != nil {
-			return nil, &domain.APIError{Message: fmt.Sprintf("invalid canplay: %v", err), Status: 200}
+			return nil, fieldParseError("canplay", apiKey, err)
 		}
 		size, err := readInt64(m, "size")
 		if err != nil {
-			return nil, &domain.APIError{Message: fmt.Sprintf("invalid size: %v", err), Status: 200}
+			return nil, fieldParseError("size", apiKey, err)
 		}
 		length, err := readInt64(m, "length")
 		if err != nil {
-			return nil, &domain.APIError{Message: fmt.Sprintf("invalid length: %v", err), Status: 200}
+			return nil, fieldParseError("length", apiKey, err)
 		}
 		out = append(out, domain.UploadedFile{
 			DownloadURL:       readString(m, "download_url"),
@@ -688,11 +695,11 @@ func ParseRemoteUploadAdded(resp *domain.HTTPResponse, apiKey string) (*domain.R
 	}
 	totalSlots, err := readInt64(env, "total_slots")
 	if err != nil {
-		return nil, &domain.APIError{Message: fmt.Sprintf("invalid total_slots: %v", err), Status: 200}
+		return nil, fieldParseError("total_slots", apiKey, err)
 	}
 	usedSlots, err := readInt64(env, "used_slots")
 	if err != nil {
-		return nil, &domain.APIError{Message: fmt.Sprintf("invalid used_slots: %v", err), Status: 200}
+		return nil, fieldParseError("used_slots", apiKey, err)
 	}
 	return &domain.RemoteUploadAdded{
 		FileCode:   readString(r, "filecode", "file_code"),
@@ -724,11 +731,11 @@ func ParseRemoteUploadItems(resp *domain.HTTPResponse, apiKey string) ([]domain.
 		}
 		bytesTotal, err := readInt64(m, "bytes_total")
 		if err != nil {
-			return nil, &domain.APIError{Message: fmt.Sprintf("invalid bytes_total: %v", err), Status: 200}
+			return nil, fieldParseError("bytes_total", apiKey, err)
 		}
 		bytesDownloaded, err := readInt64(m, "bytes_downloaded")
 		if err != nil {
-			return nil, &domain.APIError{Message: fmt.Sprintf("invalid bytes_downloaded: %v", err), Status: 200}
+			return nil, fieldParseError("bytes_downloaded", apiKey, err)
 		}
 		out = append(out, domain.RemoteUploadItem{
 			BytesTotal:      bytesTotal,
@@ -751,11 +758,11 @@ func ParseRemoteUploadSlots(resp *domain.HTTPResponse, apiKey string) (*domain.R
 	}
 	totalSlots, err := readInt64(env, "total_slots")
 	if err != nil {
-		return nil, &domain.APIError{Message: fmt.Sprintf("invalid total_slots: %v", err), Status: 200}
+		return nil, fieldParseError("total_slots", apiKey, err)
 	}
 	usedSlots, err := readInt64(env, "used_slots")
 	if err != nil {
-		return nil, &domain.APIError{Message: fmt.Sprintf("invalid used_slots: %v", err), Status: 200}
+		return nil, fieldParseError("used_slots", apiKey, err)
 	}
 	return &domain.RemoteUploadSlots{
 		TotalSlots: totalSlots,
@@ -859,15 +866,15 @@ func ParseFileListPage(resp *domain.HTTPResponse, apiKey string) (*domain.FileLi
 	}
 	totalPages, err := readInt64(r, "total_pages")
 	if err != nil {
-		return nil, &domain.APIError{Message: fmt.Sprintf("invalid total_pages: %v", err), Status: 200}
+		return nil, fieldParseError("total_pages", apiKey, err)
 	}
 	resultsTotal, err := readInt64(r, "results_total")
 	if err != nil {
-		return nil, &domain.APIError{Message: fmt.Sprintf("invalid results_total: %v", err), Status: 200}
+		return nil, fieldParseError("results_total", apiKey, err)
 	}
 	results, err := readInt64(r, "results")
 	if err != nil {
-		return nil, &domain.APIError{Message: fmt.Sprintf("invalid results: %v", err), Status: 200}
+		return nil, fieldParseError("results", apiKey, err)
 	}
 	files, err := parseFileListSlice(r["files"], apiKey)
 	if err != nil {
@@ -932,19 +939,19 @@ func ParseFileInfoList(resp *domain.HTTPResponse, apiKey string) ([]domain.FileI
 		status, _ := parseStatusCode(m["status"])
 		canPlay, err := readBool(m, "canplay")
 		if err != nil {
-			return nil, &domain.APIError{Message: fmt.Sprintf("invalid canplay: %v", err), Status: 200}
+			return nil, fieldParseError("canplay", apiKey, err)
 		}
 		size, err := readInt64(m, "size")
 		if err != nil {
-			return nil, &domain.APIError{Message: fmt.Sprintf("invalid size: %v", err), Status: 200}
+			return nil, fieldParseError("size", apiKey, err)
 		}
 		views, err := readInt64(m, "views")
 		if err != nil {
-			return nil, &domain.APIError{Message: fmt.Sprintf("invalid views: %v", err), Status: 200}
+			return nil, fieldParseError("views", apiKey, err)
 		}
 		length, err := readInt64(m, "length")
 		if err != nil {
-			return nil, &domain.APIError{Message: fmt.Sprintf("invalid length: %v", err), Status: 200}
+			return nil, fieldParseError("length", apiKey, err)
 		}
 		out = append(out, domain.FileInfoItem{
 			SingleImg:         readString(m, "single_img"),
