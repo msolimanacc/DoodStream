@@ -1,0 +1,22 @@
+[package]
+name = "doodstream-sdk"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Idiomatic async Rust 2024 SDK for the DoodStream API"
+license = "MIT"
+repository = "https://github.com/msolimanacc/DoodStream"
+readme = "README.md"
+
+[dependencies]
+reqwest = { version = "0.13", features = ["multipart", "stream", "json", "query"] }
+tokio = { version = "1", features = ["fs", "rt", "time", "io-util"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+futures-util = "0.3"
+url = "2"
+
+[dev-dependencies]
+wiremock = "0.6"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "fs", "time", "io-util"] }
