@@ -164,4 +164,14 @@ defmodule DoodStreamSDK.UploadStreamingTest do
     assert String.contains?(payload, "name=\"api_key\"\r\n\r\nk1\r\n")
     refute String.contains?(payload, "evil\r\n.mp4")
   end
+
+  test "upload_file and upload_file_replayable reject blank fld_id before calling upload server" do
+    client = TestFixtures.client_for(__MODULE__, "upload_key")
+
+    assert {:error, %Error{type: :validation, field: "fld_id"}} =
+             Upload.upload_file(client, ["data"], "video.mp4", fld_id: "   ")
+
+    assert {:error, %Error{type: :validation, field: "fld_id"}} =
+             Upload.upload_file_replayable(client, fn -> ["data"] end, "video.mp4", fld_id: "")
+  end
 end

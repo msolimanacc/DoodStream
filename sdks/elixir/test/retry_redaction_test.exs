@@ -196,6 +196,14 @@ defmodule DoodStreamSDK.RetryRedactionTest do
 
     assert Redact.redact_api_key("url?#{secret}&foo=bar", secret) == "url?[REDACTED]&foo=bar"
     assert Redact.redact_api_key("url?key=#{encoded}&x=1", secret) == "url?key=[REDACTED]&x=1"
+    assert Redact.redact_api_key("https://doodapi.co/api/file/list?page=1&per_page=20", secret) ==
+             "https://doodapi.co/api/file/list?page=1&per_page=20"
+    assert Redact.redact_api_key("https://doodapi.co/api/account/info?api_key=other&x=1", secret) ==
+             "https://doodapi.co/api/account/info?api_key=[REDACTED]&x=1"
+    assert Redact.redact_api_key("https://up.example/upload?MYKEY&x=1", "MYKEY") ==
+             "https://up.example/upload?[REDACTED]&x=1"
+    assert Redact.redact_api_key("https://up.example/upload?MYKEY", "MYKEY") ==
+             "https://up.example/upload?[REDACTED]"
     assert Redact.redact_api_key(~s({"api_key":"#{secret}","ok":true}), secret) == ~s({"api_key":"[REDACTED]","ok":true})
     assert Redact.redact_api_key(~s({"key":"other_val"}), secret) == ~s({"key":"[REDACTED]"})
 

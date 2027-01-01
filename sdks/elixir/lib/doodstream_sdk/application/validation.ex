@@ -5,10 +5,6 @@ defmodule DoodStreamSDK.Application.Validation do
 
   alias DoodStreamSDK.Error
 
-  @date_regex ~r/\A(\d{4})-(\d{2})-(\d{2})\z/
-  @created_timestamp_regex ~r/\A(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})\z/
-  @non_neg_int_regex ~r/\A\d+\z/
-
   @spec require_non_empty(term(), String.t()) :: {:ok, String.t()} | {:error, Error.t()}
   def require_non_empty(value, field) when is_binary(value) do
     trimmed = String.trim(value)
@@ -63,7 +59,7 @@ defmodule DoodStreamSDK.Application.Validation do
   @spec validate_date(term(), String.t()) :: {:ok, String.t()} | {:error, Error.t()}
   def validate_date(value, field) do
     with {:ok, trimmed} <- require_non_empty(value, field) do
-      case Regex.run(@date_regex, trimmed) do
+      case Regex.run(~r/\A(\d{4})-(\d{2})-(\d{2})\z/, trimmed) do
         [_all, y_s, m_s, d_s] ->
           with {:ok, _date} <- Date.new(String.to_integer(y_s), String.to_integer(m_s), String.to_integer(d_s)) do
             {:ok, trimmed}
@@ -93,11 +89,11 @@ defmodule DoodStreamSDK.Application.Validation do
   def validate_created_filter(value) do
     with {:ok, trimmed} <- require_non_empty(value, "created") do
       cond do
-        Regex.match?(@non_neg_int_regex, trimmed) ->
+        Regex.match?(~r/\A\d+\z/, trimmed) ->
           {:ok, trimmed}
 
         true ->
-          case Regex.run(@created_timestamp_regex, trimmed) do
+          case Regex.run(~r/\A(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})\z/, trimmed) do
             [_all, y_s, mo_s, d_s, h_s, mi_s, s_s] ->
               with {:ok, _date} <-
                      Date.new(String.to_integer(y_s), String.to_integer(mo_s), String.to_integer(d_s)),

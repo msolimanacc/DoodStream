@@ -70,9 +70,9 @@ defmodule DoodStreamSDK.Upload do
   def upload_file(%Client{} = client, enumerable, filename, opts \\ []) when is_list(opts) do
     with :ok <- validate_enumerable(enumerable),
          {:ok, resolved_filename} <- Validation.require_non_empty(filename, "filename"),
+         {:ok, fields} <- build_upload_fields(client.config.api_key, Keyword.get(opts, :fld_id)),
          {:ok, target_url} <- resolve_upload_url(client, Keyword.get(opts, :upload_server_url)) do
       content_type = resolve_content_type(Keyword.get(opts, :content_type))
-      fields = build_upload_fields(client.config.api_key, Keyword.get(opts, :fld_id))
 
       upload = %MultipartUpload{
         source: enumerable,
@@ -104,9 +104,9 @@ defmodule DoodStreamSDK.Upload do
   def upload_file_replayable(%Client{} = client, factory, filename, opts \\ []) when is_list(opts) do
     with :ok <- validate_factory(factory),
          {:ok, resolved_filename} <- Validation.require_non_empty(filename, "filename"),
+         {:ok, fields} <- build_upload_fields(client.config.api_key, Keyword.get(opts, :fld_id)),
          {:ok, target_url} <- resolve_upload_url(client, Keyword.get(opts, :upload_server_url)) do
       content_type = resolve_content_type(Keyword.get(opts, :content_type))
-      fields = build_upload_fields(client.config.api_key, Keyword.get(opts, :fld_id))
 
       upload = %MultipartUpload{
         source: factory,
@@ -197,9 +197,11 @@ defmodule DoodStreamSDK.Upload do
     end
   end
 
-  defp build_upload_fields(api_key, nil), do: [{"api_key", api_key}]
+  defp build_upload_fields(api_key, nil), do: {:ok, [{"api_key", api_key}]}
 
   defp build_upload_fields(api_key, fld_id) do
-    [{"api_key", api_key}, {"fld_id", to_string(fld_id)}]
+    with {:ok, valid_fld_id} <- Validation.require_non_empty(fld_id, "fld_id") do
+      {:ok, [{"api_key", api_key}, {"fld_id", valid_fld_id}]}
+    end
   end
 end

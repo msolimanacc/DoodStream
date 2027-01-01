@@ -141,7 +141,7 @@ defmodule DoodStreamSDK.Infrastructure.Redact do
   end
 
   defp redact_bare_query_token(input) do
-    Regex.replace(~r/\?([^=&\s"'#]+)/, input, fn _whole, _token ->
+    Regex.replace(~r/\?([^=&\s"'#]+)(?=[&\s"'#]|\z)/, input, fn _whole, _token ->
       "?#{@redacted_placeholder}"
     end)
   end
