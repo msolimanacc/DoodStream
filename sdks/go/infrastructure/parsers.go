@@ -807,7 +807,7 @@ func ParseBoolResult(resp *domain.HTTPResponse, apiKey string) (bool, error) {
 	val, err := parseBoolValue(env["result"])
 	if err != nil {
 		return false, &domain.APIError{
-			Message:     fmt.Sprintf("Unexpected boolean result: %v", err),
+			Message:     RedactAPIKey(fmt.Sprintf("Unexpected boolean result: %v", err), apiKey),
 			Status:      200,
 			BodySnippet: CreateSnippet(env["result"], apiKey, DefaultSnippetMaxLen),
 		}

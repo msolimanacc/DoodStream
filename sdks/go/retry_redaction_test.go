@@ -304,4 +304,37 @@ func TestAPIKeyRedaction(t *testing.T) {
 			t.Errorf("NetworkError.Unwrap() leaked API key: %s", unwrapped.Error())
 		}
 	})
+
+	t.Run("ParseBoolResult redacts echoed API key in Error Message and BodySnippet", func(t *testing.T) {
+		ctx := context.Background()
+		client, _ := newMockClient(t, func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`{"msg":"OK","status":200,"result":"bad-bool-` + testAPIKey + `"}`))
+		})
+
+		calls := []struct {
+			name string
+			fn   func() error
+		}{
+			{"folder/rename", func() error { _, err := client.Folders.Rename(ctx, "123", "n"); return err }},
+			{"file/rename", func() error { _, err := client.Files.Rename(ctx, "xxx", "t"); return err }},
+			{"file/move", func() error { _, err := client.Files.Move(ctx, "xxx", "0"); return err }},
+		}
+
+		for _, tc := range calls {
+			err := tc.fn()
+			var apiErr *doodstream.APIError
+			if !errors.As(err, &apiErr) {
+				t.Fatalf("%s: expected *APIError, got %T (%v)", tc.name, err, err)
+			}
+			if strings.Contains(err.Error(), testAPIKey) {
+				t.Errorf("%s: err.Error() leaked API key: %q", tc.name, err.Error())
+			}
+			if strings.Contains(apiErr.Message, testAPIKey) {
+				t.Errorf("%s: apiErr.Message leaked API key: %q", tc.name, apiErr.Message)
+			}
+			if strings.Contains(apiErr.BodySnippet, testAPIKey) {
+				t.Errorf("%s: apiErr.BodySnippet leaked API key: %q", tc.name, apiErr.BodySnippet)
+			}
+		}
+	})
 }
