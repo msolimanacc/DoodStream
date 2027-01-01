@@ -147,9 +147,9 @@ public sealed record FileListItem(
 /// Normalized paginated result for <c>GET /file/list</c>.
 /// </summary>
 public sealed record FileListPage(
-    int TotalPages,
+    long TotalPages,
     long ResultsTotal,
-    int Results,
+    long Results,
     IReadOnlyList<FileListItem> Files);
 
 /// <summary>

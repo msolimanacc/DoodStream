@@ -381,9 +381,9 @@ public sealed class ContractTests
         Assert.Equal("200", listQuery["per_page"]);
         Assert.Equal("0", listQuery["fld_id"]);
         Assert.Equal(Uri.EscapeDataString("2027-01-01 00:00:00"), listQuery["created"]);
-        Assert.Equal(1, list1.TotalPages);
+        Assert.Equal(1L, list1.TotalPages);
         Assert.Equal(1L, list1.ResultsTotal);
-        Assert.Equal(1, list1.Results);
+        Assert.Equal(1L, list1.Results);
         Assert.True(Assert.Single(list1.Files).IsPublic);
 
         Assert.Equal("60", ParseRawQuery(handler.Requests[1].Uri)["created"]);

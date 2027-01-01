@@ -68,6 +68,22 @@ public sealed class ExtrasAndValidationTests
     }
 
     [Theory]
+    [InlineData("https://dood.re/d/abc123")]
+    [InlineData("https://dood.re/e/abc123/extra")]
+    [InlineData("abc/def")]
+    [InlineData("abc def")]
+    [InlineData("abc\tdef")]
+    public void Extras_InvalidFileCodeOrPath_ThrowsValidationExceptionWithZeroHttpCalls(string invalidInput)
+    {
+        var (client, handler) = CreateClient();
+        using var _ = client;
+
+        Assert.Throws<ValidationException>(() =>
+            client.Extras.BuildRemoteSplashUrl(invalidInput, "https://img.example.com/p.jpg"));
+        Assert.Empty(handler.Requests);
+    }
+
+    [Theory]
     [InlineData(0)]
     [InlineData(-1)]
     [InlineData(201)]

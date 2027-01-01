@@ -123,13 +123,9 @@ public sealed class ExtrasService
         }
 
         // Reject paths containing extra segments or remaining whitespace
-        var slashIndex = normalized.IndexOf('/');
-        if (slashIndex >= 0)
-        {
-            normalized = normalized[..slashIndex];
-        }
-
-        if (string.IsNullOrWhiteSpace(normalized))
+        if (string.IsNullOrWhiteSpace(normalized) ||
+            normalized.Contains('/', StringComparison.Ordinal) ||
+            normalized.Any(char.IsWhiteSpace))
         {
             throw new ValidationException("Could not extract a valid file code from fileCodeOrEmbedPath.");
         }

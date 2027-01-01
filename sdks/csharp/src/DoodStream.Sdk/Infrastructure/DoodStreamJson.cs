@@ -393,9 +393,9 @@ internal static class DoodStreamJson
             : Array.Empty<FileListItem>();
 
         return new FileListPage(
-            TotalPages: ReadInt32(r, "total_pages"),
+            TotalPages: ReadInt64(r, "total_pages"),
             ResultsTotal: ReadInt64(r, "results_total"),
-            Results: ReadInt32(r, "results"),
+            Results: ReadInt64(r, "results"),
             Files: files);
     }
 
@@ -518,17 +518,17 @@ internal static class DoodStreamJson
         {
             doc = JsonDocument.Parse(response.Body);
         }
-        catch (JsonException ex)
+        catch (JsonException)
         {
             var snippet = ApiKeyRedactor.CreateSnippet(response.Body, apiKey);
-            throw CreateNonJsonException(response, snippet, ex);
+            throw CreateNonJsonException(response, snippet);
         }
 
         if (doc.RootElement.ValueKind != JsonValueKind.Object)
         {
             var snippet = ApiKeyRedactor.CreateSnippet(response.Body, apiKey);
             doc.Dispose();
-            throw CreateNonJsonException(response, snippet, innerException: null);
+            throw CreateNonJsonException(response, snippet);
         }
 
         try
@@ -552,7 +552,7 @@ internal static class DoodStreamJson
 
             return doc;
         }
-        catch (JsonException ex)
+        catch (JsonException)
         {
             doc.Dispose();
             var snippet = ApiKeyRedactor.CreateSnippet(response.Body, apiKey);
@@ -560,15 +560,13 @@ internal static class DoodStreamJson
                 response.StatusCode,
                 $"Failed to parse DoodStream response envelope: {snippet}",
                 serverTime: null,
-                rawBodySnippet: snippet,
-                innerException: ex);
+                rawBodySnippet: snippet);
         }
     }
 
     private static DoodStreamException CreateNonJsonException(
         DoodStreamHttpResponse response,
-        string snippet,
-        Exception? innerException)
+        string snippet)
     {
         var message = string.IsNullOrEmpty(snippet)
             ? $"Unexpected non-JSON response (HTTP {response.StatusCode})."
@@ -576,10 +574,10 @@ internal static class DoodStreamJson
 
         return response.StatusCode switch
         {
-            401 or 403 => new AuthenticationException(message, response.StatusCode, snippet, innerException: innerException),
-            404 => new NotFoundException(message, response.StatusCode, snippet, innerException: innerException),
-            429 => new RateLimitException(message, response.RetryAfter, response.StatusCode, snippet, innerException: innerException),
-            _ => new ApiException(response.StatusCode, message, serverTime: null, rawBodySnippet: snippet, innerException: innerException)
+            401 or 403 => new AuthenticationException(message, response.StatusCode, snippet),
+            404 => new NotFoundException(message, response.StatusCode, snippet),
+            429 => new RateLimitException(message, response.RetryAfter, response.StatusCode, snippet),
+            _ => new ApiException(response.StatusCode, message, serverTime: null, rawBodySnippet: snippet)
         };
     }
 

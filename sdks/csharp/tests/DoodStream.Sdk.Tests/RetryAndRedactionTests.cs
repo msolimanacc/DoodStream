@@ -165,6 +165,11 @@ public sealed class RetryAndRedactionTests
         Assert.DoesNotContain(SecretKey, new NotFoundException(urlLeak).Message);
         Assert.DoesNotContain(SecretKey, new NetworkException(uploadLeak).Message);
         Assert.DoesNotContain(SecretKey, new ValidationException($"bad api_key={SecretKey}").Message);
+
+        var jsonApiEx = new ApiException(500, "{\"api_key\":\"other_secret\",\"key\":\"second_secret\"}");
+        Assert.Equal("{\"api_key\":\"[REDACTED]\",\"key\":\"[REDACTED]\"}", jsonApiEx.Message);
+        Assert.DoesNotContain("other_secret", jsonApiEx.ToString());
+        Assert.DoesNotContain("second_secret", jsonApiEx.ToString());
     }
 
     [Fact]
@@ -177,7 +182,28 @@ public sealed class RetryAndRedactionTests
 
         var ex = await Assert.ThrowsAsync<NetworkException>(() => client.Account.GetInfoAsync(ct));
         Assert.DoesNotContain(SecretKey, ex.Message);
+        Assert.DoesNotContain(SecretKey, ex.ToString());
         Assert.Contains("[REDACTED]", ex.Message);
+    }
+
+    [Fact]
+    public async Task MalformedJsonWithSecretKey_DoesNotLeakInMessageOrToString()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var handler = StubHttpMessageHandler.Queue(
+            _ => StubHttpMessageHandler.Text($"{{\"api_key\":\"{SecretKey}\", invalid", HttpStatusCode.BadGateway, "application/json"),
+            _ => StubHttpMessageHandler.Json($"{{\"msg\":\"oops {SecretKey}\",\"status\":\"not_a_number_{SecretKey}\"}}"));
+        using var client = new DoodStreamClient(new DoodStreamConfig(SecretKey) { RetryPolicy = RetryPolicy.None }, handler);
+
+        var nonJsonEx = await Assert.ThrowsAsync<ApiException>(() => client.Account.GetInfoAsync(ct));
+        Assert.DoesNotContain(SecretKey, nonJsonEx.Message);
+        Assert.DoesNotContain(SecretKey, nonJsonEx.ToString());
+        Assert.DoesNotContain(SecretKey, nonJsonEx.RawBodySnippet ?? string.Empty);
+
+        var badEnvelopeEx = await Assert.ThrowsAsync<ApiException>(() => client.Account.GetInfoAsync(ct));
+        Assert.DoesNotContain(SecretKey, badEnvelopeEx.Message);
+        Assert.DoesNotContain(SecretKey, badEnvelopeEx.ToString());
+        Assert.DoesNotContain(SecretKey, badEnvelopeEx.RawBodySnippet ?? string.Empty);
     }
 
     [Fact]

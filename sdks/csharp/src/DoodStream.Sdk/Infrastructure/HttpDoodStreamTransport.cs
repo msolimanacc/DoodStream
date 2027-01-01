@@ -153,13 +153,13 @@ internal sealed class HttpDoodStreamTransport : IHttpTransport, IDisposable
         }
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
-            var msg = ApiKeyRedactor.Redact($"Request timed out after {timeout}: {ex.Message}", _config.ApiKey);
-            throw new NetworkException(msg, ex);
+            var msg = ApiKeyRedactor.Redact($"Request timed out after {timeout} ({ex.GetType().Name}): {ex.Message}", _config.ApiKey);
+            throw new NetworkException(msg);
         }
         catch (HttpRequestException ex)
         {
-            var msg = ApiKeyRedactor.Redact($"HTTP transport failure: {ex.Message}", _config.ApiKey);
-            throw new NetworkException(msg, ex);
+            var msg = ApiKeyRedactor.Redact($"HTTP transport failure ({ex.GetType().Name}): {ex.Message}", _config.ApiKey);
+            throw new NetworkException(msg);
         }
     }
 

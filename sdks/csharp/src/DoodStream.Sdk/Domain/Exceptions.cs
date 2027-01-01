@@ -27,7 +27,7 @@ public partial class DoodStreamException : Exception
         }
 
         var result = QueryKeyRegex().Replace(input, $"$1{RedactedMarker}");
-        result = JsonApiKeyRegex().Replace(result, $"$1{RedactedMarker}$2");
+        result = JsonApiKeyRegex().Replace(result, $"$1{RedactedMarker}$3");
         result = UploadQueryTokenRegex().Replace(result, $"$1{RedactedMarker}");
         return result;
     }
