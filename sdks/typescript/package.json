@@ -1,0 +1,60 @@
+{
+  "name": "@msolimanacc/doodstream-sdk",
+  "version": "1.0.0",
+  "description": "Clean-architecture TypeScript SDK for the DoodStream API (Node.js 24/26+, React Native / Expo, and Web).",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js",
+      "default": "./dist/node.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "package.json"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=24"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/msolimanacc/DoodStream.git",
+    "directory": "sdks/typescript"
+  },
+  "homepage": "https://github.com/msolimanacc/DoodStream/tree/main/sdks/typescript#readme",
+  "bugs": {
+    "url": "https://github.com/msolimanacc/DoodStream/issues"
+  },
+  "keywords": [
+    "doodstream",
+    "sdk",
+    "video",
+    "upload",
+    "react-native",
+    "expo",
+    "fetch",
+    "typescript"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.core.json --noEmit && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.core.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "test": "vitest run",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
