@@ -1,0 +1,11 @@
+/_build/
+/deps/
+/doc/
+/cover/
+/mix.lock
+/*.fetch
+erl_crash.dump
+*.ez
+*.tar
+.elixir_ls/
+.lexical/

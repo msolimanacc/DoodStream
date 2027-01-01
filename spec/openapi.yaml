@@ -217,6 +217,26 @@ paths:
           label: Go
           source:
             $ref: "./snippets/go/getAccountInfo.go"
+        - lang: java
+          label: Java
+          source:
+            $ref: "./snippets/java/getAccountInfo.java"
+        - lang: php
+          label: PHP
+          source:
+            $ref: "./snippets/php/getAccountInfo.php"
+        - lang: rust
+          label: Rust
+          source:
+            $ref: "./snippets/rust/getAccountInfo.rs"
+        - lang: ruby
+          label: Ruby
+          source:
+            $ref: "./snippets/ruby/getAccountInfo.rb"
+        - lang: elixir
+          label: Elixir
+          source:
+            $ref: "./snippets/elixir/getAccountInfo.ex"
 
   /account/stats:
     get:
@@ -306,6 +326,26 @@ paths:
           label: Go
           source:
             $ref: "./snippets/go/getAccountStats.go"
+        - lang: java
+          label: Java
+          source:
+            $ref: "./snippets/java/getAccountStats.java"
+        - lang: php
+          label: PHP
+          source:
+            $ref: "./snippets/php/getAccountStats.php"
+        - lang: rust
+          label: Rust
+          source:
+            $ref: "./snippets/rust/getAccountStats.rs"
+        - lang: ruby
+          label: Ruby
+          source:
+            $ref: "./snippets/ruby/getAccountStats.rb"
+        - lang: elixir
+          label: Elixir
+          source:
+            $ref: "./snippets/elixir/getAccountStats.ex"
 
   /dmca/list:
     get:
@@ -373,6 +413,26 @@ paths:
           label: Go
           source:
             $ref: "./snippets/go/getDmcaList.go"
+        - lang: java
+          label: Java
+          source:
+            $ref: "./snippets/java/getDmcaList.java"
+        - lang: php
+          label: PHP
+          source:
+            $ref: "./snippets/php/getDmcaList.php"
+        - lang: rust
+          label: Rust
+          source:
+            $ref: "./snippets/rust/getDmcaList.rs"
+        - lang: ruby
+          label: Ruby
+          source:
+            $ref: "./snippets/ruby/getDmcaList.rb"
+        - lang: elixir
+          label: Elixir
+          source:
+            $ref: "./snippets/elixir/getDmcaList.ex"
 
   /upload/server:
     get:
@@ -419,6 +479,26 @@ paths:
           label: Go
           source:
             $ref: "./snippets/go/getUploadServer.go"
+        - lang: java
+          label: Java
+          source:
+            $ref: "./snippets/java/getUploadServer.java"
+        - lang: php
+          label: PHP
+          source:
+            $ref: "./snippets/php/getUploadServer.php"
+        - lang: rust
+          label: Rust
+          source:
+            $ref: "./snippets/rust/getUploadServer.rs"
+        - lang: ruby
+          label: Ruby
+          source:
+            $ref: "./snippets/ruby/getUploadServer.rb"
+        - lang: elixir
+          label: Elixir
+          source:
+            $ref: "./snippets/elixir/getUploadServer.ex"
 
   /upload/{node}:
     post:
@@ -519,6 +599,26 @@ paths:
           label: Go
           source:
             $ref: "./snippets/go/uploadLocalFile.go"
+        - lang: java
+          label: Java
+          source:
+            $ref: "./snippets/java/uploadLocalFile.java"
+        - lang: php
+          label: PHP
+          source:
+            $ref: "./snippets/php/uploadLocalFile.php"
+        - lang: rust
+          label: Rust
+          source:
+            $ref: "./snippets/rust/uploadLocalFile.rs"
+        - lang: ruby
+          label: Ruby
+          source:
+            $ref: "./snippets/ruby/uploadLocalFile.rb"
+        - lang: elixir
+          label: Elixir
+          source:
+            $ref: "./snippets/elixir/uploadLocalFile.ex"
 
   /file/clone:
     get:
@@ -577,6 +677,26 @@ paths:
           label: Go
           source:
             $ref: "./snippets/go/cloneFile.go"
+        - lang: java
+          label: Java
+          source:
+            $ref: "./snippets/java/cloneFile.java"
+        - lang: php
+          label: PHP
+          source:
+            $ref: "./snippets/php/cloneFile.php"
+        - lang: rust
+          label: Rust
+          source:
+            $ref: "./snippets/rust/cloneFile.rs"
+        - lang: ruby
+          label: Ruby
+          source:
+            $ref: "./snippets/ruby/cloneFile.rb"
+        - lang: elixir
+          label: Elixir
+          source:
+            $ref: "./snippets/elixir/cloneFile.ex"
 
   /upload/url:
     get:
@@ -644,6 +764,26 @@ paths:
           label: Go
           source:
             $ref: "./snippets/go/addRemoteUpload.go"
+        - lang: java
+          label: Java
+          source:
+            $ref: "./snippets/java/addRemoteUpload.java"
+        - lang: php
+          label: PHP
+          source:
+            $ref: "./snippets/php/addRemoteUpload.php"
+        - lang: rust
+          label: Rust
+          source:
+            $ref: "./snippets/rust/addRemoteUpload.rs"
+        - lang: ruby
+          label: Ruby
+          source:
+            $ref: "./snippets/ruby/addRemoteUpload.rb"
+        - lang: elixir
+          label: Elixir
+          source:
+            $ref: "./snippets/elixir/addRemoteUpload.ex"
 
   /urlupload/list:
     get:
@@ -699,6 +839,26 @@ paths:
           label: Go
           source:
             $ref: "./snippets/go/listRemoteUploads.go"
+        - lang: java
+          label: Java
+          source:
+            $ref: "./snippets/java/listRemoteUploads.java"
+        - lang: php
+          label: PHP
+          source:
+            $ref: "./snippets/php/listRemoteUploads.php"
+        - lang: rust
+          label: Rust
+          source:
+            $ref: "./snippets/rust/listRemoteUploads.rs"
+        - lang: ruby
+          label: Ruby
+          source:
+            $ref: "./snippets/ruby/listRemoteUploads.rb"
+        - lang: elixir
+          label: Elixir
+          source:
+            $ref: "./snippets/elixir/listRemoteUploads.ex"
 
   /urlupload/status:
     get:
@@ -758,6 +918,26 @@ paths:
           label: Go
           source:
             $ref: "./snippets/go/getRemoteUploadStatus.go"
+        - lang: java
+          label: Java
+          source:
+            $ref: "./snippets/java/getRemoteUploadStatus.java"
+        - lang: php
+          label: PHP
+          source:
+            $ref: "./snippets/php/getRemoteUploadStatus.php"
+        - lang: rust
+          label: Rust
+          source:
+            $ref: "./snippets/rust/getRemoteUploadStatus.rs"
+        - lang: ruby
+          label: Ruby
+          source:
+            $ref: "./snippets/ruby/getRemoteUploadStatus.rb"
+        - lang: elixir
+          label: Elixir
+          source:
+            $ref: "./snippets/elixir/getRemoteUploadStatus.ex"
 
   /urlupload/slots:
     get:
@@ -807,6 +987,26 @@ paths:
           label: Go
           source:
             $ref: "./snippets/go/getRemoteUploadSlots.go"
+        - lang: java
+          label: Java
+          source:
+            $ref: "./snippets/java/getRemoteUploadSlots.java"
+        - lang: php
+          label: PHP
+          source:
+            $ref: "./snippets/php/getRemoteUploadSlots.php"
+        - lang: rust
+          label: Rust
+          source:
+            $ref: "./snippets/rust/getRemoteUploadSlots.rs"
+        - lang: ruby
+          label: Ruby
+          source:
+            $ref: "./snippets/ruby/getRemoteUploadSlots.rb"
+        - lang: elixir
+          label: Elixir
+          source:
+            $ref: "./snippets/elixir/getRemoteUploadSlots.ex"
 
   /urlupload/actions:
     get:
@@ -890,6 +1090,26 @@ paths:
           label: Go
           source:
             $ref: "./snippets/go/performRemoteUploadActions.go"
+        - lang: java
+          label: Java
+          source:
+            $ref: "./snippets/java/performRemoteUploadActions.java"
+        - lang: php
+          label: PHP
+          source:
+            $ref: "./snippets/php/performRemoteUploadActions.php"
+        - lang: rust
+          label: Rust
+          source:
+            $ref: "./snippets/rust/performRemoteUploadActions.rs"
+        - lang: ruby
+          label: Ruby
+          source:
+            $ref: "./snippets/ruby/performRemoteUploadActions.rb"
+        - lang: elixir
+          label: Elixir
+          source:
+            $ref: "./snippets/elixir/performRemoteUploadActions.ex"
 
   /folder/create:
     get:
@@ -949,6 +1169,26 @@ paths:
           label: Go
           source:
             $ref: "./snippets/go/createFolder.go"
+        - lang: java
+          label: Java
+          source:
+            $ref: "./snippets/java/createFolder.java"
+        - lang: php
+          label: PHP
+          source:
+            $ref: "./snippets/php/createFolder.php"
+        - lang: rust
+          label: Rust
+          source:
+            $ref: "./snippets/rust/createFolder.rs"
+        - lang: ruby
+          label: Ruby
+          source:
+            $ref: "./snippets/ruby/createFolder.rb"
+        - lang: elixir
+          label: Elixir
+          source:
+            $ref: "./snippets/elixir/createFolder.ex"
 
   /folder/rename:
     get:
@@ -1017,6 +1257,26 @@ paths:
           label: Go
           source:
             $ref: "./snippets/go/renameFolder.go"
+        - lang: java
+          label: Java
+          source:
+            $ref: "./snippets/java/renameFolder.java"
+        - lang: php
+          label: PHP
+          source:
+            $ref: "./snippets/php/renameFolder.php"
+        - lang: rust
+          label: Rust
+          source:
+            $ref: "./snippets/rust/renameFolder.rs"
+        - lang: ruby
+          label: Ruby
+          source:
+            $ref: "./snippets/ruby/renameFolder.rb"
+        - lang: elixir
+          label: Elixir
+          source:
+            $ref: "./snippets/elixir/renameFolder.ex"
 
   /folder/list:
     get:
@@ -1113,6 +1373,26 @@ paths:
           label: Go
           source:
             $ref: "./snippets/go/listFolders.go"
+        - lang: java
+          label: Java
+          source:
+            $ref: "./snippets/java/listFolders.java"
+        - lang: php
+          label: PHP
+          source:
+            $ref: "./snippets/php/listFolders.php"
+        - lang: rust
+          label: Rust
+          source:
+            $ref: "./snippets/rust/listFolders.rs"
+        - lang: ruby
+          label: Ruby
+          source:
+            $ref: "./snippets/ruby/listFolders.rb"
+        - lang: elixir
+          label: Elixir
+          source:
+            $ref: "./snippets/elixir/listFolders.ex"
 
   /file/list:
     get:
@@ -1201,6 +1481,26 @@ paths:
           label: Go
           source:
             $ref: "./snippets/go/listFiles.go"
+        - lang: java
+          label: Java
+          source:
+            $ref: "./snippets/java/listFiles.java"
+        - lang: php
+          label: PHP
+          source:
+            $ref: "./snippets/php/listFiles.php"
+        - lang: rust
+          label: Rust
+          source:
+            $ref: "./snippets/rust/listFiles.rs"
+        - lang: ruby
+          label: Ruby
+          source:
+            $ref: "./snippets/ruby/listFiles.rb"
+        - lang: elixir
+          label: Elixir
+          source:
+            $ref: "./snippets/elixir/listFiles.ex"
 
   /file/check:
     get:
@@ -1255,6 +1555,26 @@ paths:
           label: Go
           source:
             $ref: "./snippets/go/checkFileStatus.go"
+        - lang: java
+          label: Java
+          source:
+            $ref: "./snippets/java/checkFileStatus.java"
+        - lang: php
+          label: PHP
+          source:
+            $ref: "./snippets/php/checkFileStatus.php"
+        - lang: rust
+          label: Rust
+          source:
+            $ref: "./snippets/rust/checkFileStatus.rs"
+        - lang: ruby
+          label: Ruby
+          source:
+            $ref: "./snippets/ruby/checkFileStatus.rb"
+        - lang: elixir
+          label: Elixir
+          source:
+            $ref: "./snippets/elixir/checkFileStatus.ex"
 
   /file/info:
     get:
@@ -1320,6 +1640,26 @@ paths:
           label: Go
           source:
             $ref: "./snippets/go/getFileInfo.go"
+        - lang: java
+          label: Java
+          source:
+            $ref: "./snippets/java/getFileInfo.java"
+        - lang: php
+          label: PHP
+          source:
+            $ref: "./snippets/php/getFileInfo.php"
+        - lang: rust
+          label: Rust
+          source:
+            $ref: "./snippets/rust/getFileInfo.rs"
+        - lang: ruby
+          label: Ruby
+          source:
+            $ref: "./snippets/ruby/getFileInfo.rb"
+        - lang: elixir
+          label: Elixir
+          source:
+            $ref: "./snippets/elixir/getFileInfo.ex"
 
   /file/image:
     get:
@@ -1378,6 +1718,26 @@ paths:
           label: Go
           source:
             $ref: "./snippets/go/getFileImages.go"
+        - lang: java
+          label: Java
+          source:
+            $ref: "./snippets/java/getFileImages.java"
+        - lang: php
+          label: PHP
+          source:
+            $ref: "./snippets/php/getFileImages.php"
+        - lang: rust
+          label: Rust
+          source:
+            $ref: "./snippets/rust/getFileImages.rs"
+        - lang: ruby
+          label: Ruby
+          source:
+            $ref: "./snippets/ruby/getFileImages.rb"
+        - lang: elixir
+          label: Elixir
+          source:
+            $ref: "./snippets/elixir/getFileImages.ex"
 
   /file/rename:
     get:
@@ -1436,6 +1796,26 @@ paths:
           label: Go
           source:
             $ref: "./snippets/go/renameFile.go"
+        - lang: java
+          label: Java
+          source:
+            $ref: "./snippets/java/renameFile.java"
+        - lang: php
+          label: PHP
+          source:
+            $ref: "./snippets/php/renameFile.php"
+        - lang: rust
+          label: Rust
+          source:
+            $ref: "./snippets/rust/renameFile.rs"
+        - lang: ruby
+          label: Ruby
+          source:
+            $ref: "./snippets/ruby/renameFile.rb"
+        - lang: elixir
+          label: Elixir
+          source:
+            $ref: "./snippets/elixir/renameFile.ex"
 
   /file/move:
     get:
@@ -1489,6 +1869,26 @@ paths:
           label: Go
           source:
             $ref: "./snippets/go/moveFile.go"
+        - lang: java
+          label: Java
+          source:
+            $ref: "./snippets/java/moveFile.java"
+        - lang: php
+          label: PHP
+          source:
+            $ref: "./snippets/php/moveFile.php"
+        - lang: rust
+          label: Rust
+          source:
+            $ref: "./snippets/rust/moveFile.rs"
+        - lang: ruby
+          label: Ruby
+          source:
+            $ref: "./snippets/ruby/moveFile.rb"
+        - lang: elixir
+          label: Elixir
+          source:
+            $ref: "./snippets/elixir/moveFile.ex"
 
   /search/videos:
     get:
@@ -1564,6 +1964,26 @@ paths:
           label: Go
           source:
             $ref: "./snippets/go/searchVideos.go"
+        - lang: java
+          label: Java
+          source:
+            $ref: "./snippets/java/searchVideos.java"
+        - lang: php
+          label: PHP
+          source:
+            $ref: "./snippets/php/searchVideos.php"
+        - lang: rust
+          label: Rust
+          source:
+            $ref: "./snippets/rust/searchVideos.rs"
+        - lang: ruby
+          label: Ruby
+          source:
+            $ref: "./snippets/ruby/searchVideos.rb"
+        - lang: elixir
+          label: Elixir
+          source:
+            $ref: "./snippets/elixir/searchVideos.ex"
 
 components:
   securitySchemes:

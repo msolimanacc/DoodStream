@@ -1,4 +1,4 @@
-name: Tier-1 SDK CI
+name: SDK CI
 
 "on":
   push:
@@ -133,3 +133,128 @@ jobs:
 
       - name: Vet and test Go SDK
         run: go vet ./... && go test -race -v ./...
+
+  java:
+    name: Java (${{ matrix.java-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        java-version:
+          - "21"
+          - "25"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java-version }}
+          cache: maven
+          cache-dependency-path: sdks/java/pom.xml
+
+      - name: Test Java SDK
+        run: mvn -f sdks/java/pom.xml -B test
+
+  php:
+    name: PHP (${{ matrix.php-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version:
+          - "8.4"
+          - "8.5"
+          - "8.6"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          coverage: none
+
+      - name: Install dependencies and test PHP SDK
+        run: composer --working-dir=sdks/php install --no-interaction --prefer-dist && composer --working-dir=sdks/php test
+
+  rust:
+    name: Rust (${{ matrix.rust-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        rust-version:
+          - "1.85.0"
+          - stable
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ matrix.rust-version }}
+          components: clippy
+
+      - name: Lint and test Rust SDK
+        run: cargo clippy --manifest-path sdks/rust/Cargo.toml --all-targets -- -D warnings && cargo test --manifest-path sdks/rust/Cargo.toml
+
+  ruby:
+    name: Ruby (${{ matrix.ruby-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby-version:
+          - "3.4"
+          - "4.0"
+          - "4.1"
+    defaults:
+      run:
+        working-directory: sdks/ruby
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby-version }}
+          working-directory: sdks/ruby
+          bundler-cache: false
+
+      - name: Install dependencies and test Ruby SDK
+        run: bundle install && bundle exec rspec
+
+  elixir:
+    name: Elixir (${{ matrix.elixir }} / OTP ${{ matrix.otp }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - elixir: "1.18"
+            otp: "27"
+          - elixir: "1.20"
+            otp: "28"
+          - elixir: "1.20"
+            otp: "29"
+    defaults:
+      run:
+        working-directory: sdks/elixir
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Elixir and OTP
+        uses: erlef/setup-beam@v1
+        with:
+          otp-version: ${{ matrix.otp }}
+          elixir-version: ${{ matrix.elixir }}
+
+      - name: Install dependencies and test Elixir SDK
+        run: mix local.hex --force && mix local.rebar --force && mix deps.get && mix test
