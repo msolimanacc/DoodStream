@@ -681,8 +681,8 @@ final class DoodStreamJson
             return null;
         }
 
-        // Try RFC 7231 / HTTP-date formats.
-        $parsed = \DateTimeImmutable::createFromFormat(\DateTimeInterface::RFC7231, $trimmed);
+        // Try RFC 7231 / HTTP-date format without deprecated DateTimeInterface::RFC7231 (PHP 8.5+).
+        $parsed = \DateTimeImmutable::createFromFormat('D, d M Y H:i:s \G\M\T', $trimmed, new \DateTimeZone('GMT'));
         if ($parsed !== false) {
             $diff = (float) ($parsed->getTimestamp() - time());
             return is_finite($diff) ? max(0.0, $diff) : null;

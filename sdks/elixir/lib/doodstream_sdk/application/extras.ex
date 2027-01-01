@@ -254,34 +254,33 @@ defmodule DoodStreamSDK.Extras do
   defp validate_mutually_exclusive(_opts), do: :ok
 
   defp build_embed_params(%EmbedUrlOptions{} = opts) do
-    with {:ok, poster_params} <-
-           case opts.poster_url do
-             nil ->
-               {:ok, []}
-
-             url ->
-               with {:ok, valid_poster} <- Validation.require_http_url(url, "poster_url") do
-                 {:ok, ["c_poster=#{Validation.encode_component(valid_poster)}"]}
-               end
-           end,
-         {:ok, sub_params} <-
-           cond do
-             not is_nil(opts.subtitles) ->
-               with {:ok, query} <- build_subtitles_query(opts.subtitles) do
-                 {:ok, [query]}
-               end
-
-             not is_nil(opts.subtitle_json_url) ->
-               with {:ok, valid_json} <- Validation.require_http_url(opts.subtitle_json_url, "subtitle_json_url") do
-                 {:ok, ["subtitle_json=#{Validation.encode_component(valid_json)}"]}
-               end
-
-             true ->
-               {:ok, []}
-           end do
+    with {:ok, poster_params} <- build_poster_params(opts.poster_url),
+         {:ok, sub_params} <- build_sub_params(opts) do
       {:ok, poster_params ++ sub_params}
     end
   end
+
+  defp build_poster_params(nil), do: {:ok, []}
+
+  defp build_poster_params(url) do
+    with {:ok, valid_poster} <- Validation.require_http_url(url, "poster_url") do
+      {:ok, ["c_poster=#{Validation.encode_component(valid_poster)}"]}
+    end
+  end
+
+  defp build_sub_params(%EmbedUrlOptions{subtitles: subs}) when not is_nil(subs) do
+    with {:ok, query} <- build_subtitles_query(subs) do
+      {:ok, [query]}
+    end
+  end
+
+  defp build_sub_params(%EmbedUrlOptions{subtitle_json_url: json_url}) when not is_nil(json_url) do
+    with {:ok, valid_json} <- Validation.require_http_url(json_url, "subtitle_json_url") do
+      {:ok, ["subtitle_json=#{Validation.encode_component(valid_json)}"]}
+    end
+  end
+
+  defp build_sub_params(%EmbedUrlOptions{}), do: {:ok, []}
 
   defp build_subtitles_query(subtitles) when is_list(subtitles) and subtitles != [] do
     subtitles
