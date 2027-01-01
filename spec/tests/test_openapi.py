@@ -1,3 +1,5 @@
+import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -32,6 +34,20 @@ EXPECTED_OPS = {
     "searchVideos": ("/search/videos", "get", "Files"),
 }
 
+EXPECTED_SNIPPET_SPECS = [
+    ("shell", "cURL", "curl", ".sh"),
+    ("csharp", "C#", "csharp", ".cs"),
+    ("typescript", "TypeScript", "typescript", ".ts"),
+    ("python", "Python", "python", ".py"),
+    ("go", "Go", "go", ".go"),
+]
+
+SECRET_PATTERNS = [
+    re.compile(r"""(?i)(?:api[_-]?key|apikey)\s*[:=]\s*["'][A-Za-z0-9_-]{12,}["']"""),
+    re.compile(r"""(?i)(?:NewClient|DoodStreamClient)\(\s*["'][A-Za-z0-9_-]{12,}["']"""),
+    re.compile(r"""\b(?:[0-9]{5,}[a-zA-Z0-9]{10,}|[0-9a-fA-F]{32,})\b"""),
+]
+
 EXPECTED_COORDINATES = [
     "DoodStream.Sdk",
     "@msolimanacc/doodstream-sdk",
@@ -58,7 +74,39 @@ class OpenApiSpecTest(unittest.TestCase):
         self.assertEqual(sec, {"type": "apiKey", "in": "query", "name": "key", "description": sec["description"]})
         self.assertEqual(self.doc["security"], [{"apiKeyQuery": []}])
 
-    def test_exact_21_unique_operations_and_curl_samples(self):
+    def test_no_duplicate_yaml_keys(self):
+        ruby_check = r"""
+require 'psych'
+def check_node(node, path)
+  if node.is_a?(Psych::Nodes::Mapping)
+    seen = {}
+    node.children.each_slice(2) do |k, v|
+      key_val = k.respond_to?(:value) ? k.value : k.to_s
+      if seen.key?(key_val)
+        abort "Duplicate YAML key '#{key_val}' at #{path} (lines #{seen[key_val]} and #{k.start_line + 1})"
+      end
+      seen[key_val] = k.start_line + 1
+      check_node(v, "#{path}.#{key_val}")
+    end
+  elsif node.is_a?(Psych::Nodes::Sequence)
+    node.children.each_with_index { |child, i| check_node(child, "#{path}[#{i}]") }
+  elsif node.is_a?(Psych::Nodes::Document)
+    check_node(node.root, path)
+  end
+end
+tree = Psych.parse_file(ARGV[0])
+check_node(tree, '$')
+"""
+        proc = subprocess.run(
+            ["ruby", "-e", ruby_check, str(self.spec_path)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
+
+    def test_exact_21_unique_operations_and_all_5_code_samples(self):
+        expected_langs = {lang for lang, _label, _folder, _ext in EXPECTED_SNIPPET_SPECS}
         found = {}
         for path, item in self.doc["paths"].items():
             for method, op in item.items():
@@ -68,19 +116,25 @@ class OpenApiSpecTest(unittest.TestCase):
                 self.assertNotIn(op_id, found, f"Duplicate operationId: {op_id}")
                 found[op_id] = (path, method, op["tags"][0])
                 samples = op.get("x-codeSamples", [])
-                self.assertTrue(
-                    any(
-                        s.get("lang") == "shell"
-                        and s["source"]["$ref"] == f"./snippets/curl/{op_id}.sh"
-                        for s in samples
-                    ),
-                    op_id,
-                )
+                langs = [s.get("lang") for s in samples]
+                self.assertEqual(set(langs), expected_langs, f"{op_id}: {langs}")
+                self.assertEqual(len(langs), len(expected_langs), f"Duplicate langs on {op_id}: {langs}")
+                for lang, label, folder, ext in EXPECTED_SNIPPET_SPECS:
+                    self.assertTrue(
+                        any(
+                            s.get("lang") == lang
+                            and s.get("label") == label
+                            and s["source"]["$ref"] == f"./snippets/{folder}/{op_id}{ext}"
+                            for s in samples
+                        ),
+                        f"Missing or mismatched {lang} sample on {op_id}",
+                    )
         self.assertEqual(found, EXPECTED_OPS)
 
     def test_all_internal_and_external_refs_resolve(self):
         refs = collect_refs(self.doc)
-        self.assertGreater(len(refs), 21)
+        ext_refs = [r for r in refs if not r.startswith("#/")]
+        self.assertEqual(len(ext_refs), len(EXPECTED_OPS) * len(EXPECTED_SNIPPET_SPECS))
         for ref in refs:
             if ref.startswith("#/"):
                 resolve_json_pointer(self.doc, ref)
@@ -101,6 +155,11 @@ class OpenApiSpecTest(unittest.TestCase):
     def test_all_12_sdk_install_cards_and_coordinates_present(self):
         cards = self.doc["info"]["x-scalar-sdk-installation"]
         self.assertEqual(len(cards), 12)
+        langs = {c["lang"] for c in cards}
+        self.assertIn("typescript", langs)
+        self.assertNotIn("node", langs)
+        for lang in ("csharp", "typescript", "python", "go"):
+            self.assertIn(lang, langs)
         blob = "\n".join(c["description"] for c in cards)
         for coord in EXPECTED_COORDINATES:
             self.assertIn(coord, blob)
@@ -113,20 +172,29 @@ class OpenApiSpecTest(unittest.TestCase):
         self.assertIs(type(ren_ex), str)
         self.assertEqual(ren_ex, "true")
 
-    def test_curl_snippets_use_env_var_and_matching_paths(self):
-        curl_dir = REPO_ROOT / "spec" / "snippets" / "curl"
-        files = {p.name for p in curl_dir.glob("*.sh")}
-        self.assertEqual(files, {f"{op_id}.sh" for op_id in EXPECTED_OPS})
-        for op_id, (path, _method, _tag) in EXPECTED_OPS.items():
-            text = (curl_dir / f"{op_id}.sh").read_text(encoding="utf-8")
-            self.assertIn("DOODSTREAM_API_KEY", text, op_id)
-            if op_id == "uploadLocalFile":
-                self.assertIn("$UPLOAD_SERVER_URL?$DOODSTREAM_API_KEY", text)
-                self.assertIn("https://doodapi.co/api/upload/server", text)
-                self.assertIn("api_key=$DOODSTREAM_API_KEY", text)
-                self.assertIn("file=@video.mp4", text)
-            else:
-                self.assertIn(f"https://doodapi.co/api{path}", text, op_id)
+    def test_all_tier1_snippets_use_env_var_and_no_secret_literals(self):
+        for lang, _label, folder, ext in EXPECTED_SNIPPET_SPECS:
+            snippet_dir = REPO_ROOT / "spec" / "snippets" / folder
+            self.assertTrue(snippet_dir.is_dir(), f"Missing snippet dir: {snippet_dir}")
+            files = {p.name for p in snippet_dir.glob(f"*{ext}")}
+            self.assertEqual(files, {f"{op_id}{ext}" for op_id in EXPECTED_OPS}, f"Mismatch in {folder}/")
+            for op_id, (path, _method, _tag) in EXPECTED_OPS.items():
+                text = (snippet_dir / f"{op_id}{ext}").read_text(encoding="utf-8")
+                self.assertGreater(len(text.strip()), 0, f"{folder}/{op_id}{ext} is empty")
+                self.assertIn("DOODSTREAM_API_KEY", text, f"{folder}/{op_id}{ext}")
+                for pattern in SECRET_PATTERNS:
+                    self.assertIsNone(
+                        pattern.search(text),
+                        f"Potential secret literal in {folder}/{op_id}{ext}: {pattern.pattern}",
+                    )
+                if lang == "shell":
+                    if op_id == "uploadLocalFile":
+                        self.assertIn("$UPLOAD_SERVER_URL?$DOODSTREAM_API_KEY", text)
+                        self.assertIn("https://doodapi.co/api/upload/server", text)
+                        self.assertIn("api_key=$DOODSTREAM_API_KEY", text)
+                        self.assertIn("file=@video.mp4", text)
+                    else:
+                        self.assertIn(f"https://doodapi.co/api{path}", text, op_id)
 
     def test_manifest_operation_ids_match_spec(self):
         manifest = load_json(REPO_ROOT / "spec" / "fixtures" / "manifest.json")

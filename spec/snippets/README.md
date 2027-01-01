@@ -23,7 +23,7 @@ x-codeSamples:
 | Milestone | Language Folder | Extension | Status |
 | --- | --- | --- | --- |
 | Milestone 1 | `curl/` | `.sh` | Complete (21 operations) |
-| Milestone 2 | `csharp/`, `typescript/`, `python/`, `go/` | `.cs`, `.ts`, `.py`, `.go` | Planned |
+| Milestone 2 | `csharp/`, `typescript/`, `python/`, `go/` | `.cs`, `.ts`, `.py`, `.go` | Complete (21 operations each; 84 snippets) |
 | Milestone 3 | `java/`, `php/`, `rust/`, `ruby/`, `elixir/` | `.java`, `.php`, `.rs`, `.rb`, `.exs` | Planned |
 | Milestone 4 | `kotlin/`, `swift/`, `dart/` | `.kt`, `.swift`, `.dart` | Planned |
 

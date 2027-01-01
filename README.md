@@ -16,8 +16,8 @@ Unified, Clean Architecture DoodStream SDK monorepo backed by a canonical OpenAP
 
 | Milestone | Scope | Status |
 |---|---|---|
-| **Milestone 1** | OpenAPI 3.1.0 spec (`spec/openapi.yaml`), 33 shared JSON contract fixtures (`spec/fixtures/`), starter cURL snippets (`spec/snippets/`), long-tail codegen (`spec/codegen/`), Scalar UI (`docs/api/`), CI workflows, and root hub `README.md` | **Complete** |
-| **Milestone 2** | Tier-1 Backend SDKs (`sdks/csharp/`, `sdks/typescript/`, `sdks/python/`, `sdks/go/`) + legacy root v1 C# removal | Planned |
+| **Milestone 1** | OpenAPI 3.1.0 spec (`spec/openapi.yaml`), 33 shared contract fixtures (32 JSON + 1 HTML error sample) (`spec/fixtures/`), starter cURL snippets (`spec/snippets/`), long-tail codegen (`spec/codegen/`), Scalar UI (`docs/api/`), CI workflows, and root hub `README.md` | **Complete** |
+| **Milestone 2** | Tier-1 Backend SDKs ([`sdks/csharp/`](sdks/csharp/), [`sdks/typescript/`](sdks/typescript/), [`sdks/python/`](sdks/python/), [`sdks/go/`](sdks/go/)), 84 SDK OpenAPI snippets, LTS CI matrix (`.github/workflows/ci-sdks.yml`), and legacy root v1 C# removal (preserved in git history) | **Complete** |
 | **Milestone 3** | Extended Backend SDKs (`sdks/java/`, `sdks/php/`, `sdks/rust/`, `sdks/ruby/`, `sdks/elixir/`) | Planned |
 | **Milestone 4** | Native Mobile & Cross-Platform SDKs (`sdks/kotlin/`, `sdks/swift/`, `sdks/dart/`) | Planned |
 
@@ -25,16 +25,16 @@ Unified, Clean Architecture DoodStream SDK monorepo backed by a canonical OpenAP
 
 ## SDK Support Matrix (12 First-Class SDKs)
 
-All targets are pinned to verified **January 2027 LTS / latest stable** runtimes and dependencies. Planned SDK directories under `sdks/` will be created in Milestones 2–4.
+All targets are pinned to verified **January 2027 LTS / latest stable** runtimes and dependencies. Tier-1 backend SDKs are live under `sdks/` (Milestone 2 Complete); planned SDK directories for Milestones 3–4 remain in backticks until implemented.
 
 ### Backend SDKs (9)
 
 | Language & Path | Package Coordinate | Target Runtime (Jan 2027 LTS / Stable) | Core Stack | Milestone |
 |---|---|---|---|---|
-| **TypeScript / Node.js**<br>`sdks/typescript/` | `@msolimanacc/doodstream-sdk` | `Node >=24` → **Node 26 Active LTS (`26.15.1`)**, TS **`7.1.2`** | Native `fetch` (`undici 8.14.1`), `vitest 5.1.2` | Milestone 2 *(Planned)* |
-| **C# / .NET**<br>`sdks/csharp/` | `DoodStream.Sdk` (NuGet) | **`net10.0` LTS** (`10.0.16`, C# 14); **`net11.0` STS** (`11.0.1`, C# 15) | `Microsoft.Extensions.Http 10.0.16`, `System.Text.Json`, `xunit.v3 4.0.4` | Milestone 2 *(Planned)* |
-| **Python**<br>`sdks/python/` | `doodstream-sdk` (PyPI) | `>=3.12` → **Python 3.14 (`3.14.11`) / 3.15 (`3.15.3`)** | `httpx 0.29.0`, `pydantic 2.14.4`, `pytest 9.2.0` | Milestone 2 *(Planned)* |
-| **Go**<br>`sdks/go/` | `github.com/msolimanacc/DoodStream/sdks/go` | **`go 1.26`** → **Go `1.27.5`** (`v1.0.0`) | Stdlib `net/http`, `encoding/json`, `io.Pipe` + `mime/multipart` | Milestone 2 *(Planned)* |
+| **TypeScript / Node.js**<br>[`sdks/typescript/`](sdks/typescript/) | `@msolimanacc/doodstream-sdk` | `Node >=24` → **Node 26 Active LTS (`26.15.1`)**, TS **`7.1.2`** | Native `fetch` (`undici 8.14.1`), `vitest 5.1.2` | Milestone 2 *(Complete)* |
+| **C# / .NET**<br>[`sdks/csharp/`](sdks/csharp/) | `DoodStream.Sdk` (NuGet) | **`net10.0` LTS** (`10.0.16`, C# 14); **`net11.0` STS** (`11.0.1`, C# 15) | `Microsoft.Extensions.Http 10.0.16`, `System.Text.Json`, `xunit.v3 4.0.4` | Milestone 2 *(Complete)* |
+| **Python**<br>[`sdks/python/`](sdks/python/) | `doodstream-sdk` (PyPI) | `>=3.12` → **Python 3.14 (`3.14.11`) / 3.15 (`3.15.3`)** | `httpx 0.29.0`, `pydantic 2.14.4`, `pytest 9.2.0` | Milestone 2 *(Complete)* |
+| **Go**<br>[`sdks/go/`](sdks/go/) | `github.com/msolimanacc/DoodStream/sdks/go` | **`go 1.26`** → **Go `1.27.5`** (`v1.0.0`) | Stdlib `net/http`, `encoding/json`, `io.Pipe` + `mime/multipart` | Milestone 2 *(Complete)* |
 | **Java**<br>`sdks/java/` | `io.github.msolimanacc:doodstream-sdk` | **Java 21 LTS** → **Java 25 LTS (`25.0.5.1`)** | `java.net.http.HttpClient`, Jackson 3 LTS (`3.1.10`), JUnit 6 (`6.1.3`) | Milestone 3 *(Planned)* |
 | **PHP**<br>`sdks/php/` | `msolimanacc/doodstream-sdk` (Packagist) | `>=8.4` → **PHP 8.5 (`8.5.14`) / 8.6 (`8.6.1`)** | PSR-18 + `guzzlehttp/guzzle 8.9.1`, `phpunit/phpunit 13.5.7` | Milestone 3 *(Planned)* |
 | **Rust**<br>`sdks/rust/` | `doodstream-sdk` (crates.io) | MSRV **`1.85.0` (`edition = "2024"`)** → **`1.101.0`** | `reqwest 0.13.6`, `tokio 1.53.5` LTS, `serde 1.0.230`, `wiremock 0.6.5` | Milestone 3 *(Planned)* |
@@ -45,10 +45,10 @@ All targets are pinned to verified **January 2027 LTS / latest stable** runtimes
 
 | Platform & Path | Package Coordinate | Target Runtime (Jan 2027 Stable) | Core Stack | Milestone |
 |---|---|---|---|---|
-| **Kotlin (Full KMP)**<br>`sdks/kotlin/` | `io.github.msolimanacc:doodstream-sdk-kotlin` | **Kotlin `2.5.0`**, Gradle `9.9.4`, AGP `9.5.3` (`minSdk 24`, `compileSdk 37`) | Ktor Client `3.6.3` (OkHttp & Darwin), `kotlinx.serialization 1.13.0`, `kotlinx.coroutines 1.11.0` | Milestone 4 *(Planned)* |
+| **Kotlin (Full KMP)**<br>`sdks/kotlin/` | `io.github.msolimanacc:doodstream-sdk-kotlin` | **Kotlin `2.5.0`**, Gradle `9.9.4`, AGP `9.5.3` (`minSdk 24`, `compileSdk 37`); targets: `android`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64` | Ktor Client `3.6.3` (OkHttp & Darwin), `kotlinx.serialization 1.13.0`, `kotlinx.coroutines 1.11.0` | Milestone 4 *(Planned)* |
 | **Swift (Apple & Linux)**<br>`sdks/swift/` | `DoodStreamSDK` (SwiftPM) | **Swift `6.4.4`** (`swift-tools-version: 6.0`, strict `Sendable`) | `Foundation` / `FoundationNetworking`, `URLSession`, `Codable`, Swift Testing | Milestone 4 *(Planned)* |
 | **Dart / Flutter**<br>`sdks/dart/` | `doodstream_sdk` (pub.dev) | Pure Dart (`^3.8.0`), verified on **Dart `3.14.5` / Flutter `3.50.4`** | `http ^1.7.0`, `test ^1.34.0`, `lints ^6.1.0` | Milestone 4 *(Planned)* |
-| **React Native / Expo** | *(Covered by `@msolimanacc/doodstream-sdk`)* | **React Native `0.89.1` / Expo SDK `58` (`58.1.5`)** | Zero-`node:*` WinterCG core `"."` (`fetch`, `FormData`, `AbortController`) | Milestone 2 *(Planned)* |
+| **React Native / Expo** | *(Covered by `@msolimanacc/doodstream-sdk`)* | **React Native `0.89.1` / Expo SDK `58` (`58.1.5`)** | Zero-`node:*` WinterCG core `"."` (`fetch`, `FormData`, `AbortController`) | Milestone 2 *(Complete)* |
 
 > **React Native & Expo Note:** `@msolimanacc/doodstream-sdk` keeps its main `"."` export free of `node:*` imports so React Native `0.89.1`, Expo SDK `58`, and browsers work without a separate native module (accepting `Blob | File | Uint8Array | ReadableStream<Uint8Array>` or prebuilt `FormData`). Node filesystem streaming (`uploadFileFromPath`) is isolated to the `"./node"` subpath.
 
@@ -86,7 +86,7 @@ Application (Services)  ──▶  Domain  ◀──  Infrastructure (Transport)
 
 ## Verification & Tooling
 
-Run the Milestone 1 specification, fixture, codegen, Scalar docs, workflow, and README contract suite from the repository root:
+Run the specification, fixture, codegen, Scalar docs, workflow, and README contract suite from the repository root:
 
 ```bash
 python3 -m unittest discover -s spec/tests -v
@@ -95,9 +95,3 @@ python3 -m unittest discover -s spec/tests -v
 ### Long-Tail Languages
 
 Need a client in an unlisted language (C++, Scala, OCaml, Perl, Haskell, etc.)? See [`spec/codegen/README.md`](spec/codegen/README.md) for OpenAPI Generator and Microsoft Kiota configurations built from [`spec/openapi.yaml`](spec/openapi.yaml).
-
----
-
-## Legacy C# v1.0.1 Transition Note
-
-The legacy .NET 6 C# v1.0.1 projects (`DoodStream/`, `DoodStream.Console/`, and `DoodStream.sln`) remain untouched at the repository root during Milestone 1. They will be removed in **Milestone 2** once the new Clean Architecture `DoodStream.Sdk` v2 package in `sdks/csharp/` builds and passes all contract tests (v1.0.1 remains preserved in git history/tags).

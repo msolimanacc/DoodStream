@@ -1,6 +1,6 @@
 # Long-Tail Codegen Guide (`spec/codegen`)
 
-First-class DoodStream SDKs are maintained in the repository for primary ecosystems, while developers targeting unlisted languages (such as C++, Scala, OCaml, Perl, Dart, Haskell, PowerShell, or custom .NET/Go/Java shapes) can generate clients directly from the canonical [`../openapi.yaml`](../openapi.yaml) specification using **OpenAPI Generator** or **Microsoft Kiota**.
+First-class DoodStream SDKs are maintained in the repository for primary ecosystems, while developers targeting unlisted languages (such as C++, Scala, OCaml, Perl, Haskell, PowerShell, or custom .NET/Go/Java shapes) can generate clients directly from the canonical [`../openapi.yaml`](../openapi.yaml) specification using **OpenAPI Generator** or **Microsoft Kiota**.
 
 ## Configuration Files
 
