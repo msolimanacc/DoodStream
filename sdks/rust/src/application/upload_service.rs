@@ -1,11 +1,13 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use futures_util::stream;
 use tokio::fs::File;
 use tokio::io::AsyncReadExt;
 
+use crate::domain::config::DEFAULT_MAX_RETRY_AFTER;
 use crate::domain::errors::DoodStreamError;
 use crate::domain::models::{ClonedFile, UploadServer, UploadedFile};
 use crate::domain::ports::{
@@ -24,17 +26,27 @@ const STREAM_CHUNK_SIZE: usize = 64 * 1024;
 pub struct UploadService {
     transport: Arc<dyn HttpTransport>,
     api_key: String,
+    max_retry_after: Duration,
 }
 
 impl UploadService {
     pub fn new(transport: Arc<dyn HttpTransport>, api_key: String) -> Self {
-        Self { transport, api_key }
+        Self {
+            transport,
+            api_key,
+            max_retry_after: DEFAULT_MAX_RETRY_AFTER,
+        }
+    }
+
+    pub fn with_max_retry_after(mut self, max_retry_after: Duration) -> Self {
+        self.max_retry_after = max_retry_after;
+        self
     }
 
     /// Calls `GET /upload/server` (idempotent read).
     pub async fn get_upload_server(&self) -> Result<UploadServer, DoodStreamError> {
         let resp = self.transport.get("/upload/server", &[], true).await?;
-        parse_upload_server(&resp, &self.api_key)
+        parse_upload_server(&resp, &self.api_key, self.max_retry_after)
     }
 
     fn build_fields(&self, fld_id: Option<&str>) -> Vec<(String, String)> {
@@ -74,7 +86,7 @@ impl UploadService {
             .transport
             .post_multipart(&clean_url, &fields, part)
             .await?;
-        parse_uploaded_files(&resp, &self.api_key)
+        parse_uploaded_files(&resp, &self.api_key, self.max_retry_after)
     }
 
     /// Streams from a replayable async factory to `upload_server_url`.
@@ -101,7 +113,7 @@ impl UploadService {
             .transport
             .post_multipart(&clean_url, &fields, part)
             .await?;
-        parse_uploaded_files(&resp, &self.api_key)
+        parse_uploaded_files(&resp, &self.api_key, self.max_retry_after)
     }
 
     /// Discovers an upload server once and streams a non-replayable [`ByteStream`].
@@ -169,7 +181,12 @@ impl UploadService {
                 let file = File::open(&p).await.map_err(|_| DoodStreamError::Io {
                     message: "failed to open upload file".to_string(),
                 })?;
-                let len = file.metadata().await.ok().map(|m| m.len());
+                let len = file
+                    .metadata()
+                    .await
+                    .ok()
+                    .filter(|m| m.is_file())
+                    .map(|m| m.len());
                 let byte_stream = file_to_byte_stream(file);
                 Ok((byte_stream, len))
             })
@@ -194,20 +211,21 @@ impl UploadService {
             }
         }
         let resp = self.transport.get("/file/clone", &query, false).await?;
-        parse_cloned_file(&resp, &self.api_key)
+        parse_cloned_file(&resp, &self.api_key, self.max_retry_after)
     }
 }
 
 fn file_to_byte_stream(file: File) -> ByteStream {
-    Box::pin(stream::unfold(file, |mut f| async move {
+    Box::pin(stream::unfold(Some(file), |state| async move {
+        let mut f = state?;
         let mut buf = vec![0u8; STREAM_CHUNK_SIZE];
         match f.read(&mut buf).await {
             Ok(0) => None,
             Ok(n) => {
                 buf.truncate(n);
-                Some((Ok(buf), f))
+                Some((Ok(buf), Some(f)))
             }
-            Err(e) => Some((Err(e), f)),
+            Err(e) => Some((Err(e), None)),
         }
     }))
 }
@@ -217,5 +235,23 @@ impl fmt::Debug for UploadService {
         f.debug_struct("UploadService")
             .field("api_key", &"[REDACTED]")
             .finish()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use futures_util::StreamExt;
+
+    #[tokio::test]
+    async fn file_to_byte_stream_terminates_after_io_error() {
+        let dir = File::open(std::env::temp_dir())
+            .await
+            .expect("open temp dir");
+        let mut byte_stream = file_to_byte_stream(dir);
+        let first = byte_stream.next().await;
+        assert!(matches!(first, Some(Err(_))), "expected EISDIR error, got {first:?}");
+        let second = byte_stream.next().await;
+        assert!(second.is_none(), "stream must terminate after error, got {second:?}");
     }
 }

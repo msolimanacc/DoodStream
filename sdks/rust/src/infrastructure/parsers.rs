@@ -15,7 +15,6 @@ use super::redact::{create_snippet, redact_api_key, DEFAULT_SNIPPET_MAX_LEN};
 use super::retry_transport::parse_retry_after;
 
 const AUTH_FAILURE_PHRASES: [&str; 3] = ["invalid key", "invalid api key", "wrong auth"];
-const DEFAULT_MAX_RETRY_AFTER: Duration = Duration::from_secs(60);
 
 /// Best-effort extraction of envelope `status` for retry decisions inside `RetryTransport`.
 pub(crate) fn extract_envelope_status(body: &[u8]) -> Option<u16> {
@@ -91,13 +90,14 @@ fn make_snippet(body: &[u8], api_key: &str) -> Option<String> {
 fn parse_envelope(
     resp: &HttpResponse,
     api_key: &str,
+    max_retry_after: Duration,
 ) -> Result<(ResponseMetadata, Map<String, Value>), DoodStreamError> {
     let is_2xx = (200..=299).contains(&resp.status);
     let snippet = make_snippet(&resp.body, api_key);
     let retry_after = resp
         .retry_after
         .as_deref()
-        .and_then(|h| parse_retry_after(h, DEFAULT_MAX_RETRY_AFTER));
+        .and_then(|h| parse_retry_after(h, max_retry_after));
 
     let parsed: Result<Value, _> = serde_json::from_slice(&resp.body);
     let obj = match parsed {
@@ -353,8 +353,8 @@ fn parse_file_list_item(
     })
 }
 
-pub fn parse_account_info(resp: &HttpResponse, api_key: &str) -> Result<AccountInfo, DoodStreamError> {
-    let (meta, obj) = parse_envelope(resp, api_key)?;
+pub fn parse_account_info(resp: &HttpResponse, api_key: &str, max_retry_after: Duration) -> Result<AccountInfo, DoodStreamError> {
+    let (meta, obj) = parse_envelope(resp, api_key, max_retry_after)?;
     let result = obj
         .get("result")
         .and_then(Value::as_object)
@@ -387,8 +387,9 @@ pub fn parse_account_info(resp: &HttpResponse, api_key: &str) -> Result<AccountI
 pub fn parse_account_stats(
     resp: &HttpResponse,
     api_key: &str,
+    max_retry_after: Duration,
 ) -> Result<Vec<AccountStat>, DoodStreamError> {
-    let (meta, obj) = parse_envelope(resp, api_key)?;
+    let (meta, obj) = parse_envelope(resp, api_key, max_retry_after)?;
     let items = match obj.get("result") {
         None | Some(Value::Null) => return Ok(Vec::new()),
         Some(Value::Object(m)) if m.is_empty() => return Ok(Vec::new()),
@@ -441,8 +442,9 @@ fn require_array_or_null<'a>(
 pub fn parse_dmca_list(
     resp: &HttpResponse,
     api_key: &str,
+    max_retry_after: Duration,
 ) -> Result<Vec<DmcaItem>, DoodStreamError> {
-    let (meta, obj) = parse_envelope(resp, api_key)?;
+    let (meta, obj) = parse_envelope(resp, api_key, max_retry_after)?;
     let items = require_array_or_null(&obj, &meta, &resp.body, api_key, "dmca/list")?;
     let mut out = Vec::with_capacity(items.len());
     for item in items {
@@ -464,8 +466,9 @@ pub fn parse_dmca_list(
 pub fn parse_upload_server(
     resp: &HttpResponse,
     api_key: &str,
+    max_retry_after: Duration,
 ) -> Result<UploadServer, DoodStreamError> {
-    let (meta, obj) = parse_envelope(resp, api_key)?;
+    let (meta, obj) = parse_envelope(resp, api_key, max_retry_after)?;
     let url = obj
         .get("result")
         .and_then(Value::as_str)
@@ -481,8 +484,9 @@ pub fn parse_upload_server(
 pub fn parse_uploaded_files(
     resp: &HttpResponse,
     api_key: &str,
+    max_retry_after: Duration,
 ) -> Result<Vec<UploadedFile>, DoodStreamError> {
-    let (meta, obj) = parse_envelope(resp, api_key)?;
+    let (meta, obj) = parse_envelope(resp, api_key, max_retry_after)?;
     let items = require_array_or_null(&obj, &meta, &resp.body, api_key, "uploadLocalFile")?;
     let mut out = Vec::with_capacity(items.len());
     for item in items {
@@ -510,8 +514,9 @@ pub fn parse_uploaded_files(
 pub fn parse_cloned_file(
     resp: &HttpResponse,
     api_key: &str,
+    max_retry_after: Duration,
 ) -> Result<ClonedFile, DoodStreamError> {
-    let (meta, obj) = parse_envelope(resp, api_key)?;
+    let (meta, obj) = parse_envelope(resp, api_key, max_retry_after)?;
     let result = obj
         .get("result")
         .and_then(Value::as_object)
@@ -528,8 +533,9 @@ pub fn parse_cloned_file(
 pub fn parse_remote_upload_added(
     resp: &HttpResponse,
     api_key: &str,
+    max_retry_after: Duration,
 ) -> Result<RemoteUploadAdded, DoodStreamError> {
-    let (meta, obj) = parse_envelope(resp, api_key)?;
+    let (meta, obj) = parse_envelope(resp, api_key, max_retry_after)?;
     let result = obj
         .get("result")
         .and_then(Value::as_object)
@@ -545,8 +551,9 @@ pub fn parse_remote_upload_added(
 pub fn parse_remote_upload_items(
     resp: &HttpResponse,
     api_key: &str,
+    max_retry_after: Duration,
 ) -> Result<Vec<RemoteUploadItem>, DoodStreamError> {
-    let (meta, obj) = parse_envelope(resp, api_key)?;
+    let (meta, obj) = parse_envelope(resp, api_key, max_retry_after)?;
     let items = require_array_or_null(&obj, &meta, &resp.body, api_key, "urlupload")?;
     let mut out = Vec::with_capacity(items.len());
     for item in items {
@@ -569,8 +576,9 @@ pub fn parse_remote_upload_items(
 pub fn parse_remote_upload_slots(
     resp: &HttpResponse,
     api_key: &str,
+    max_retry_after: Duration,
 ) -> Result<RemoteUploadSlots, DoodStreamError> {
-    let (meta, obj) = parse_envelope(resp, api_key)?;
+    let (meta, obj) = parse_envelope(resp, api_key, max_retry_after)?;
     Ok(RemoteUploadSlots {
         total_slots: req_i64(&obj, &["total_slots"], &meta, &resp.body, api_key)?,
         used_slots: req_i64(&obj, &["used_slots"], &meta, &resp.body, api_key)?,
@@ -580,8 +588,9 @@ pub fn parse_remote_upload_slots(
 pub fn parse_remote_upload_action_result(
     resp: &HttpResponse,
     api_key: &str,
+    max_retry_after: Duration,
 ) -> Result<RemoteUploadActionResult, DoodStreamError> {
-    let (meta, _) = parse_envelope(resp, api_key)?;
+    let (meta, _) = parse_envelope(resp, api_key, max_retry_after)?;
     Ok(RemoteUploadActionResult {
         msg: meta.msg,
         status: meta.status,
@@ -592,8 +601,9 @@ pub fn parse_remote_upload_action_result(
 pub fn parse_created_folder(
     resp: &HttpResponse,
     api_key: &str,
+    max_retry_after: Duration,
 ) -> Result<CreatedFolder, DoodStreamError> {
-    let (meta, obj) = parse_envelope(resp, api_key)?;
+    let (meta, obj) = parse_envelope(resp, api_key, max_retry_after)?;
     let result = obj
         .get("result")
         .and_then(Value::as_object)
@@ -603,8 +613,8 @@ pub fn parse_created_folder(
     })
 }
 
-pub fn parse_bool_result(resp: &HttpResponse, api_key: &str) -> Result<bool, DoodStreamError> {
-    let (meta, obj) = parse_envelope(resp, api_key)?;
+pub fn parse_bool_result(resp: &HttpResponse, api_key: &str, max_retry_after: Duration) -> Result<bool, DoodStreamError> {
+    let (meta, obj) = parse_envelope(resp, api_key, max_retry_after)?;
     match obj.get("result") {
         Some(v) => parse_bool(Some(v)).ok_or_else(|| {
             api_shape_error(&meta, "expected boolean or string boolean `result`", &resp.body, api_key)
@@ -621,8 +631,9 @@ pub fn parse_bool_result(resp: &HttpResponse, api_key: &str) -> Result<bool, Doo
 pub fn parse_folder_contents(
     resp: &HttpResponse,
     api_key: &str,
+    max_retry_after: Duration,
 ) -> Result<FolderContents, DoodStreamError> {
-    let (meta, obj) = parse_envelope(resp, api_key)?;
+    let (meta, obj) = parse_envelope(resp, api_key, max_retry_after)?;
     let result = obj
         .get("result")
         .and_then(Value::as_object)
@@ -679,8 +690,9 @@ pub fn parse_folder_contents(
 pub fn parse_file_list_page(
     resp: &HttpResponse,
     api_key: &str,
+    max_retry_after: Duration,
 ) -> Result<FileListPage, DoodStreamError> {
-    let (meta, obj) = parse_envelope(resp, api_key)?;
+    let (meta, obj) = parse_envelope(resp, api_key, max_retry_after)?;
     let result = obj
         .get("result")
         .and_then(Value::as_object)
@@ -716,8 +728,9 @@ pub fn parse_file_list_page(
 pub fn parse_file_status_list(
     resp: &HttpResponse,
     api_key: &str,
+    max_retry_after: Duration,
 ) -> Result<Vec<FileStatusItem>, DoodStreamError> {
-    let (meta, obj) = parse_envelope(resp, api_key)?;
+    let (meta, obj) = parse_envelope(resp, api_key, max_retry_after)?;
     let items = require_array_or_null(&obj, &meta, &resp.body, api_key, "file/check")?;
     let mut out = Vec::with_capacity(items.len());
     for item in items {
@@ -735,8 +748,9 @@ pub fn parse_file_status_list(
 pub fn parse_file_info_list(
     resp: &HttpResponse,
     api_key: &str,
+    max_retry_after: Duration,
 ) -> Result<Vec<FileInfoItem>, DoodStreamError> {
-    let (meta, obj) = parse_envelope(resp, api_key)?;
+    let (meta, obj) = parse_envelope(resp, api_key, max_retry_after)?;
     let items = require_array_or_null(&obj, &meta, &resp.body, api_key, "file/info")?;
     let mut out = Vec::with_capacity(items.len());
     for item in items {
@@ -765,8 +779,9 @@ pub fn parse_file_info_list(
 pub fn parse_file_image_list(
     resp: &HttpResponse,
     api_key: &str,
+    max_retry_after: Duration,
 ) -> Result<Vec<FileImageItem>, DoodStreamError> {
-    let (meta, obj) = parse_envelope(resp, api_key)?;
+    let (meta, obj) = parse_envelope(resp, api_key, max_retry_after)?;
     let items = require_array_or_null(&obj, &meta, &resp.body, api_key, "file/image")?;
     let mut out = Vec::with_capacity(items.len());
     for item in items {
@@ -788,8 +803,9 @@ pub fn parse_file_image_list(
 pub fn parse_search_videos(
     resp: &HttpResponse,
     api_key: &str,
+    max_retry_after: Duration,
 ) -> Result<Vec<FileListItem>, DoodStreamError> {
-    let (meta, obj) = parse_envelope(resp, api_key)?;
+    let (meta, obj) = parse_envelope(resp, api_key, max_retry_after)?;
     let items = match obj.get("result") {
         None | Some(Value::Null) => return Ok(Vec::new()),
         Some(Value::Object(m)) if m.is_empty() => return Ok(Vec::new()),

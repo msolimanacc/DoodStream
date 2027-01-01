@@ -54,11 +54,17 @@ impl DoodStreamClient {
             cfg.rng.clone(),
         ));
 
-        let account = AccountService::new(transport.clone(), cfg.api_key.clone());
-        let upload = UploadService::new(transport.clone(), cfg.api_key.clone());
-        let remote_upload = RemoteUploadService::new(transport.clone(), cfg.api_key.clone());
-        let folders = FolderService::new(transport.clone(), cfg.api_key.clone());
-        let files = FileService::new(transport, cfg.api_key.clone());
+        let max_ra = cfg.retry_policy.max_retry_after;
+        let account = AccountService::new(transport.clone(), cfg.api_key.clone())
+            .with_max_retry_after(max_ra);
+        let upload = UploadService::new(transport.clone(), cfg.api_key.clone())
+            .with_max_retry_after(max_ra);
+        let remote_upload = RemoteUploadService::new(transport.clone(), cfg.api_key.clone())
+            .with_max_retry_after(max_ra);
+        let folders = FolderService::new(transport.clone(), cfg.api_key.clone())
+            .with_max_retry_after(max_ra);
+        let files =
+            FileService::new(transport, cfg.api_key.clone()).with_max_retry_after(max_ra);
         let extras = ExtrasService::new(&cfg.embed_base_url);
 
         Ok(Self {

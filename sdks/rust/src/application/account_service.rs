@@ -1,6 +1,8 @@
 use std::fmt;
 use std::sync::Arc;
+use std::time::Duration;
 
+use crate::domain::config::DEFAULT_MAX_RETRY_AFTER;
 use crate::domain::errors::DoodStreamError;
 use crate::domain::models::{
     AccountInfo, AccountStat, AccountStatsOptions, DmcaItem, DmcaListOptions,
@@ -15,17 +17,27 @@ use super::{require_positive_i64, validate_iso_date};
 pub struct AccountService {
     transport: Arc<dyn HttpTransport>,
     api_key: String,
+    max_retry_after: Duration,
 }
 
 impl AccountService {
     pub fn new(transport: Arc<dyn HttpTransport>, api_key: String) -> Self {
-        Self { transport, api_key }
+        Self {
+            transport,
+            api_key,
+            max_retry_after: DEFAULT_MAX_RETRY_AFTER,
+        }
+    }
+
+    pub fn with_max_retry_after(mut self, max_retry_after: Duration) -> Self {
+        self.max_retry_after = max_retry_after;
+        self
     }
 
     /// Calls `GET /account/info` (idempotent read).
     pub async fn get_info(&self) -> Result<AccountInfo, DoodStreamError> {
         let resp = self.transport.get("/account/info", &[], true).await?;
-        parse_account_info(&resp, &self.api_key)
+        parse_account_info(&resp, &self.api_key, self.max_retry_after)
     }
 
     /// Calls `GET /account/stats` (idempotent read).
@@ -49,7 +61,7 @@ impl AccountService {
             }
         }
         let resp = self.transport.get("/account/stats", &query, true).await?;
-        parse_account_stats(&resp, &self.api_key)
+        parse_account_stats(&resp, &self.api_key, self.max_retry_after)
     }
 
     /// Calls `GET /dmca/list` (idempotent read).
@@ -69,7 +81,7 @@ impl AccountService {
             }
         }
         let resp = self.transport.get("/dmca/list", &query, true).await?;
-        parse_dmca_list(&resp, &self.api_key)
+        parse_dmca_list(&resp, &self.api_key, self.max_retry_after)
     }
 }
 

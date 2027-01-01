@@ -37,6 +37,12 @@ impl ExtrasService {
                 message: "file code or embed path must not be empty".to_string(),
             });
         }
+        if trimmed.chars().any(char::is_whitespace) {
+            return Err(DoodStreamError::Validation {
+                param: "file_code_or_embed_path".to_string(),
+                message: "file code or embed URL must not contain whitespace".to_string(),
+            });
+        }
 
         let lower = trimmed.to_ascii_lowercase();
         let candidate = if lower.starts_with("http://")

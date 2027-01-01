@@ -1,6 +1,8 @@
 use std::fmt;
 use std::sync::Arc;
+use std::time::Duration;
 
+use crate::domain::config::DEFAULT_MAX_RETRY_AFTER;
 use crate::domain::errors::DoodStreamError;
 use crate::domain::models::{
     AddRemoteUploadOptions, RemoteUploadActionOptions, RemoteUploadActionResult, RemoteUploadAdded,
@@ -19,11 +21,21 @@ use super::{require_non_empty, validate_http_url};
 pub struct RemoteUploadService {
     transport: Arc<dyn HttpTransport>,
     api_key: String,
+    max_retry_after: Duration,
 }
 
 impl RemoteUploadService {
     pub fn new(transport: Arc<dyn HttpTransport>, api_key: String) -> Self {
-        Self { transport, api_key }
+        Self {
+            transport,
+            api_key,
+            max_retry_after: DEFAULT_MAX_RETRY_AFTER,
+        }
+    }
+
+    pub fn with_max_retry_after(mut self, max_retry_after: Duration) -> Self {
+        self.max_retry_after = max_retry_after;
+        self
     }
 
     /// Calls `GET /upload/url` (mutating GET — never retried on 5xx).
@@ -49,13 +61,13 @@ impl RemoteUploadService {
             }
         }
         let resp = self.transport.get("/upload/url", &query, false).await?;
-        parse_remote_upload_added(&resp, &self.api_key)
+        parse_remote_upload_added(&resp, &self.api_key, self.max_retry_after)
     }
 
     /// Calls `GET /urlupload/list` (idempotent read).
     pub async fn list(&self) -> Result<Vec<RemoteUploadItem>, DoodStreamError> {
         let resp = self.transport.get("/urlupload/list", &[], true).await?;
-        parse_remote_upload_items(&resp, &self.api_key)
+        parse_remote_upload_items(&resp, &self.api_key, self.max_retry_after)
     }
 
     /// Calls `GET /urlupload/status` (idempotent read).
@@ -69,13 +81,13 @@ impl RemoteUploadService {
             .transport
             .get("/urlupload/status", &query, true)
             .await?;
-        parse_remote_upload_items(&resp, &self.api_key)
+        parse_remote_upload_items(&resp, &self.api_key, self.max_retry_after)
     }
 
     /// Calls `GET /urlupload/slots` (idempotent read).
     pub async fn get_slots(&self) -> Result<RemoteUploadSlots, DoodStreamError> {
         let resp = self.transport.get("/urlupload/slots", &[], true).await?;
-        parse_remote_upload_slots(&resp, &self.api_key)
+        parse_remote_upload_slots(&resp, &self.api_key, self.max_retry_after)
     }
 
     /// Calls `GET /urlupload/actions` (mutating GET — never retried on 5xx).
@@ -109,7 +121,7 @@ impl RemoteUploadService {
             .transport
             .get("/urlupload/actions", &query, false)
             .await?;
-        parse_remote_upload_action_result(&resp, &self.api_key)
+        parse_remote_upload_action_result(&resp, &self.api_key, self.max_retry_after)
     }
 
     /// Convenience helper calling `perform_actions` with `restart_errors = true`.

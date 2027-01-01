@@ -356,10 +356,11 @@ fn parse_http_date_unix(input: &str) -> Option<i64> {
 }
 
 fn parse_month(s: &str) -> Option<u32> {
-    if s.len() < 3 {
+    if !s.is_ascii() {
         return None;
     }
-    match s[..3].to_ascii_lowercase().as_str() {
+    let prefix = s.get(..3)?;
+    match prefix.to_ascii_lowercase().as_str() {
         "jan" => Some(1),
         "feb" => Some(2),
         "mar" => Some(3),

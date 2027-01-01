@@ -1,6 +1,8 @@
 use std::fmt;
 use std::sync::Arc;
+use std::time::Duration;
 
+use crate::domain::config::DEFAULT_MAX_RETRY_AFTER;
 use crate::domain::errors::DoodStreamError;
 use crate::domain::models::{
     FileImageItem, FileInfoItem, FileListItem, FileListOptions, FileListPage, FileStatusItem,
@@ -21,11 +23,21 @@ use super::{
 pub struct FileService {
     transport: Arc<dyn HttpTransport>,
     api_key: String,
+    max_retry_after: Duration,
 }
 
 impl FileService {
     pub fn new(transport: Arc<dyn HttpTransport>, api_key: String) -> Self {
-        Self { transport, api_key }
+        Self {
+            transport,
+            api_key,
+            max_retry_after: DEFAULT_MAX_RETRY_AFTER,
+        }
+    }
+
+    pub fn with_max_retry_after(mut self, max_retry_after: Duration) -> Self {
+        self.max_retry_after = max_retry_after;
+        self
     }
 
     /// Calls `GET /file/list` (idempotent read).
@@ -72,7 +84,7 @@ impl FileService {
             }
         }
         let resp = self.transport.get("/file/list", &query, true).await?;
-        parse_file_list_page(&resp, &self.api_key)
+        parse_file_list_page(&resp, &self.api_key, self.max_retry_after)
     }
 
     /// Calls `GET /file/check` (idempotent read; joins multiple codes with `,`).
@@ -83,7 +95,7 @@ impl FileService {
         let joined = validate_file_codes(file_codes)?;
         let query = vec![("file_code".to_string(), joined)];
         let resp = self.transport.get("/file/check", &query, true).await?;
-        parse_file_status_list(&resp, &self.api_key)
+        parse_file_status_list(&resp, &self.api_key, self.max_retry_after)
     }
 
     /// Calls `GET /file/info` (idempotent read; joins multiple codes with `,`).
@@ -94,7 +106,7 @@ impl FileService {
         let joined = validate_file_codes(file_codes)?;
         let query = vec![("file_code".to_string(), joined)];
         let resp = self.transport.get("/file/info", &query, true).await?;
-        parse_file_info_list(&resp, &self.api_key)
+        parse_file_info_list(&resp, &self.api_key, self.max_retry_after)
     }
 
     /// Calls `GET /file/image` (idempotent read; joins multiple codes with `,`).
@@ -105,7 +117,7 @@ impl FileService {
         let joined = validate_file_codes(file_codes)?;
         let query = vec![("file_code".to_string(), joined)];
         let resp = self.transport.get("/file/image", &query, true).await?;
-        parse_file_image_list(&resp, &self.api_key)
+        parse_file_image_list(&resp, &self.api_key, self.max_retry_after)
     }
 
     /// Calls `GET /file/rename` (mutating GET — never retried on 5xx).
@@ -117,7 +129,7 @@ impl FileService {
             ("title".to_string(), clean_title),
         ];
         let resp = self.transport.get("/file/rename", &query, false).await?;
-        parse_bool_result(&resp, &self.api_key)
+        parse_bool_result(&resp, &self.api_key, self.max_retry_after)
     }
 
     /// Calls `GET /file/move` (mutating GET — never retried on 5xx; use `"0"` for root folder).
@@ -129,7 +141,7 @@ impl FileService {
             ("fld_id".to_string(), clean_fld),
         ];
         let resp = self.transport.get("/file/move", &query, false).await?;
-        parse_bool_result(&resp, &self.api_key)
+        parse_bool_result(&resp, &self.api_key, self.max_retry_after)
     }
 
     /// Calls `GET /search/videos` (idempotent read).
@@ -137,7 +149,7 @@ impl FileService {
         let clean_term = require_non_empty(search_term, "search_term")?;
         let query = vec![("search_term".to_string(), clean_term)];
         let resp = self.transport.get("/search/videos", &query, true).await?;
-        parse_search_videos(&resp, &self.api_key)
+        parse_search_videos(&resp, &self.api_key, self.max_retry_after)
     }
 }
 

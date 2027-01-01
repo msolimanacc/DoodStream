@@ -1,6 +1,8 @@
 use std::fmt;
 use std::sync::Arc;
+use std::time::Duration;
 
+use crate::domain::config::DEFAULT_MAX_RETRY_AFTER;
 use crate::domain::errors::DoodStreamError;
 use crate::domain::models::{CreatedFolder, FolderContents, FolderListOptions};
 use crate::domain::ports::HttpTransport;
@@ -15,11 +17,21 @@ use super::require_non_empty;
 pub struct FolderService {
     transport: Arc<dyn HttpTransport>,
     api_key: String,
+    max_retry_after: Duration,
 }
 
 impl FolderService {
     pub fn new(transport: Arc<dyn HttpTransport>, api_key: String) -> Self {
-        Self { transport, api_key }
+        Self {
+            transport,
+            api_key,
+            max_retry_after: DEFAULT_MAX_RETRY_AFTER,
+        }
+    }
+
+    pub fn with_max_retry_after(mut self, max_retry_after: Duration) -> Self {
+        self.max_retry_after = max_retry_after;
+        self
     }
 
     /// Calls `GET /folder/create` (mutating GET — never retried on 5xx).
@@ -37,7 +49,7 @@ impl FolderService {
             }
         }
         let resp = self.transport.get("/folder/create", &query, false).await?;
-        parse_created_folder(&resp, &self.api_key)
+        parse_created_folder(&resp, &self.api_key, self.max_retry_after)
     }
 
     /// Calls `GET /folder/rename` (mutating GET — never retried on 5xx).
@@ -49,7 +61,7 @@ impl FolderService {
             ("name".to_string(), clean_name),
         ];
         let resp = self.transport.get("/folder/rename", &query, false).await?;
-        parse_bool_result(&resp, &self.api_key)
+        parse_bool_result(&resp, &self.api_key, self.max_retry_after)
     }
 
     /// Calls `GET /folder/list` (idempotent read; defaults `fld_id` to `"0"`).
@@ -72,7 +84,7 @@ impl FolderService {
         }
         query.push(("fld_id".to_string(), fld_id));
         let resp = self.transport.get("/folder/list", &query, true).await?;
-        parse_folder_contents(&resp, &self.api_key)
+        parse_folder_contents(&resp, &self.api_key, self.max_retry_after)
     }
 }
 

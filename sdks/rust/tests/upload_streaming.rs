@@ -290,3 +290,68 @@ async fn multipart_sanitization_and_cdn_html_502_fixture() {
         other => panic!("expected Api 502, got {other:?}"),
     }
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn upload_file_from_path_streams_fifo_without_truncating_to_zero() {
+    let server = MockServer::start().await;
+    let upload_url = format!("{}/upload/fifo", server.uri());
+
+    Mock::given(method("GET"))
+        .and(path("/upload/server"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(format!(
+            r#"{{"msg":"OK","server_time":"2027-01-01 00:00:00","status":200,"result":"{upload_url}"}}"#
+        )))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    Mock::given(method("POST"))
+        .and(path("/upload/fifo"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(fixture("upload_local_file.json")))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let fifo_path = std::env::temp_dir().join(format!(
+        "doodstream_rust_sdk_fifo_{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_file(&fifo_path);
+    let status = std::process::Command::new("mkfifo")
+        .arg(&fifo_path)
+        .status()
+        .expect("mkfifo");
+    assert!(status.success(), "mkfifo failed");
+
+    let writer_path = fifo_path.clone();
+    let payload = b"fifo-stream-bytes-not-truncated";
+    let writer = tokio::spawn(async move {
+        use tokio::io::AsyncWriteExt;
+        let mut f = tokio::fs::OpenOptions::new()
+            .write(true)
+            .open(&writer_path)
+            .await
+            .expect("open fifo for write");
+        f.write_all(payload).await.expect("write fifo");
+        f.flush().await.expect("flush fifo");
+    });
+
+    let res = client_for(&server, 0)
+        .upload()
+        .upload_file_from_path(&fifo_path, None)
+        .await
+        .expect("upload fifo");
+    writer.await.expect("writer task");
+    let _ = fs::remove_file(&fifo_path);
+
+    assert_eq!(res.len(), 1);
+    let reqs = server.received_requests().await.unwrap();
+    let post = reqs.iter().find(|r| r.method.as_str() == "POST").unwrap();
+    let body_str = String::from_utf8_lossy(&post.body);
+    assert!(
+        body_str.contains("fifo-stream-bytes-not-truncated"),
+        "FIFO payload was truncated or missing: {body_str}"
+    );
+    server.verify().await;
+}

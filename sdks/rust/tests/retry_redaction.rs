@@ -257,6 +257,56 @@ fn retry_after_guards_nan_inf_negative_overflow_and_http_date() {
         parse_retry_after("Fri, 01 Jan 2099 00:00:00 GMT", max),
         Some(max)
     );
+    // Non-ASCII month names must not panic on UTF-8 char boundaries
+    assert_eq!(parse_retry_after("Wed, 21 aéb 2015 07:28:00 GMT", max), None);
+    assert_eq!(parse_retry_after("Wed, 21 éé 2015 07:28:00 GMT", max), None);
+}
+
+#[tokio::test]
+async fn rate_limit_error_honors_configured_max_retry_after() {
+    let server = MockServer::start().await;
+
+    Mock::given(method("GET"))
+        .and(path("/account/info"))
+        .respond_with(
+            ResponseTemplate::new(429)
+                .insert_header("Retry-After", "120")
+                .set_body_string(r#"{"msg":"Too Many","status":429}"#),
+        )
+        .mount(&server)
+        .await;
+
+    // Configured cap ABOVE 60s (180s) must preserve Retry-After: 120 without clamping to 60s
+    let cfg_high = DoodStreamConfig::new(SECRET)
+        .base_url(server.uri())
+        .retry_policy(RetryPolicy {
+            max_retries: 0,
+            max_retry_after: Duration::from_secs(180),
+            ..fast_retry_policy(0)
+        });
+    let err = DoodStreamClient::from_config(cfg_high)
+        .expect("client")
+        .account()
+        .get_info()
+        .await
+        .unwrap_err();
+    assert_eq!(err.retry_after(), Some(Duration::from_secs(120)));
+
+    // Configured cap BELOW 60s (5s) must clamp Retry-After: 120 to 5s
+    let cfg_low = DoodStreamConfig::new(SECRET)
+        .base_url(server.uri())
+        .retry_policy(RetryPolicy {
+            max_retries: 0,
+            max_retry_after: Duration::from_secs(5),
+            ..fast_retry_policy(0)
+        });
+    let err = DoodStreamClient::from_config(cfg_low)
+        .expect("client")
+        .account()
+        .get_info()
+        .await
+        .unwrap_err();
+    assert_eq!(err.retry_after(), Some(Duration::from_secs(5)));
 }
 
 #[test]
