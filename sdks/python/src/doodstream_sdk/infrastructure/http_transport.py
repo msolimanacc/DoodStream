@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import uuid
 from collections.abc import AsyncIterator, Iterator, Mapping
 from datetime import datetime, timezone
@@ -48,7 +49,7 @@ def parse_retry_after(header_value: str | None) -> float | None:
         return None
     try:
         seconds = float(trimmed)
-        return max(0.0, seconds) if seconds == seconds else None
+        return max(0.0, seconds) if math.isfinite(seconds) else None
     except ValueError:
         pass
     try:

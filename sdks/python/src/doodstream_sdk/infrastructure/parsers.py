@@ -525,7 +525,11 @@ def parse_file_images(envelope: dict[str, Any]) -> list[FileImageItem]:
     ]
 
 
-def parse_search_videos(envelope: dict[str, Any]) -> list[FileListItem]:
+def parse_search_videos(
+    envelope: dict[str, Any],
+    *,
+    api_key: str | None = None,
+) -> list[FileListItem]:
     """Strict quirk #7 parser for `search/videos`."""
     res = envelope.get("result")
     if res is None:
@@ -538,9 +542,11 @@ def parse_search_videos(envelope: dict[str, Any]) -> list[FileListItem]:
         normalized = res.strip().lower()
         if normalized in ("", "true", "false"):
             return []
+        snippet = create_redacted_snippet(res, api_key)
         raise ApiError(
-            f"Unexpected string result for search/videos: {res!r}",
+            f"Unexpected string result for search/videos: {snippet}",
             status=200,
+            body_snippet=snippet or None,
         )
     raise ApiError(
         f"Unexpected result type for search/videos: {type(res).__name__}",

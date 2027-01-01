@@ -194,3 +194,54 @@ def test_config_and_service_boundary_validation_happens_before_network() -> None
             client.upload.upload_to_server(
                 "not-a-url", file_obj=io.BytesIO(b"a"), filename="a.mp4"
             )
+
+
+@pytest.mark.parametrize(
+    "bad_created",
+    [
+        "not-a-date",
+        "2026-13-01 00:00:00",
+        "2026-02-30 10:00:00",
+        "2026-12-31 25:00:00",
+        "2026-1-1 00:00:00",
+        "2026-12-31",
+        "2026-12-31T12:30:00",
+    ],
+)
+def test_files_list_rejects_invalid_created_timestamp(bad_created: str) -> None:
+    with _no_network_client() as client:
+        with pytest.raises(ValidationError):
+            client.files.list(created=bad_created)
+
+
+def test_files_list_accepts_valid_created_timestamp_and_non_negative_minutes() -> None:
+    seen_queries: list[dict[str, list[str]]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_queries.append(parse_qs(urlparse(str(request.url)).query))
+        return httpx.Response(
+            200,
+            headers={"content-type": "application/json"},
+            json={
+                "msg": "OK",
+                "status": 200,
+                "result": {
+                    "total_pages": 0,
+                    "results_total": 0,
+                    "results": 0,
+                    "files": [],
+                },
+            },
+        )
+
+    with DoodStreamClient(
+        config=DoodStreamConfig(api_key=TEST_API_KEY),
+        transport=httpx.MockTransport(handler),
+    ) as client:
+        client.files.list(created="2026-12-31 12:30:00")
+        client.files.list(created=0)
+        client.files.list(created=15)
+
+    assert seen_queries[0]["created"] == ["2026-12-31 12:30:00"]
+    assert seen_queries[1]["created"] == ["0"]
+    assert seen_queries[2]["created"] == ["15"]

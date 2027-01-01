@@ -112,7 +112,7 @@ class FilesService:
         query = {"search_term": require_non_empty(search_term, "search_term")}
         response = self._transport.get("search/videos", query, is_idempotent=True)
         envelope, _ = parse_envelope(response, api_key=self._api_key)
-        return parse_search_videos(envelope)
+        return parse_search_videos(envelope, api_key=self._api_key)
 
 
 class AsyncFilesService:
@@ -168,4 +168,4 @@ class AsyncFilesService:
         query = {"search_term": require_non_empty(search_term, "search_term")}
         response = await self._transport.get("search/videos", query, is_idempotent=True)
         envelope, _ = parse_envelope(response, api_key=self._api_key)
-        return parse_search_videos(envelope)
+        return parse_search_videos(envelope, api_key=self._api_key)

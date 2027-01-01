@@ -19,6 +19,7 @@ from doodstream_sdk import (
     RateLimitError,
     RetryPolicy,
 )
+from doodstream_sdk.infrastructure.http_transport import parse_retry_after
 from doodstream_sdk.infrastructure.redact import redact_api_key
 
 IDEMPOTENT_CALLS = [
@@ -270,3 +271,61 @@ def test_api_key_redaction_in_config_errors_json_and_wrapped_exceptions() -> Non
             )
     assert exc_info.value.status == 503
     assert upload_attempts == 1
+
+
+@pytest.mark.parametrize("header_value", ["inf", "-inf", "+inf", "Infinity", "nan", "NaN"])
+def test_parse_retry_after_rejects_non_finite_values(header_value: str) -> None:
+    assert parse_retry_after(header_value) is None
+
+    delays: list[float] = []
+    responses = [
+        httpx.Response(429, headers={"Retry-After": header_value}, text="Too Many Requests"),
+        json_response("account_info.json"),
+    ]
+    idx = 0
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal idx
+        resp = responses[idx]
+        idx += 1
+        return resp
+
+    with DoodStreamClient(
+        config=DoodStreamConfig(
+            api_key=TEST_API_KEY,
+            retry_policy=RetryPolicy(max_retries=1, base_delay=0.5, jitter_factor=0.0),
+        ),
+        transport=httpx.MockTransport(handler),
+        sleeper=delays.append,
+    ) as client:
+        info = client.account.get_info()
+        assert info.email == "email@test.com"
+
+    assert delays == [0.5]
+
+
+def test_search_videos_unexpected_string_redacts_exact_api_key() -> None:
+    with DoodStreamClient(
+        config=DoodStreamConfig(
+            api_key=TEST_API_KEY,
+            retry_policy=RetryPolicy(max_retries=0),
+        ),
+        transport=httpx.MockTransport(
+            lambda _: raw_json_response(
+                {
+                    "msg": "OK",
+                    "status": 200,
+                    "result": f"unexpected failure for {TEST_API_KEY}",
+                }
+            )
+        ),
+    ) as client:
+        with pytest.raises(ApiError) as exc_info:
+            client.files.search("term")
+
+    err = exc_info.value
+    assert TEST_API_KEY not in str(err)
+    assert "[REDACTED]" in str(err)
+    assert err.body_snippet is not None
+    assert TEST_API_KEY not in err.body_snippet
+    assert "[REDACTED]" in err.body_snippet

@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime
 from urllib.parse import urlparse
 
 from ..domain.errors import ValidationError
 
 _ISO_DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_TIMESTAMP_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$")
 
 
 def require_non_empty(value: str | None, param_name: str) -> str:
@@ -69,9 +70,18 @@ def validate_created_param(created: str | int | None) -> str | None:
             raise ValidationError("created minutes-ago value must be a non-negative integer.")
         return str(created)
     if isinstance(created, str):
-        if not created.strip():
+        trimmed = created.strip()
+        if not trimmed:
             raise ValidationError("created timestamp cannot be empty or whitespace.")
-        return created.strip()
+        if not _TIMESTAMP_PATTERN.match(trimmed):
+            raise ValidationError("created timestamp must be in YYYY-MM-DD HH:MM:SS format.")
+        try:
+            datetime.strptime(trimmed, "%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            raise ValidationError(
+                "created timestamp must be a valid calendar date and time (YYYY-MM-DD HH:MM:SS)."
+            ) from None
+        return trimmed
     raise ValidationError("created must be a timestamp string or a non-negative integer.")
 
 
