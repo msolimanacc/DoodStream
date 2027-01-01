@@ -40,6 +40,11 @@ EXPECTED_SNIPPET_SPECS = [
     ("typescript", "TypeScript", "typescript", ".ts"),
     ("python", "Python", "python", ".py"),
     ("go", "Go", "go", ".go"),
+    ("java", "Java", "java", ".java"),
+    ("php", "PHP", "php", ".php"),
+    ("rust", "Rust", "rust", ".rs"),
+    ("ruby", "Ruby", "ruby", ".rb"),
+    ("elixir", "Elixir", "elixir", ".ex"),
 ]
 
 SECRET_PATTERNS = [
@@ -105,7 +110,7 @@ check_node(tree, '$')
         )
         self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
 
-    def test_exact_21_unique_operations_and_all_5_code_samples(self):
+    def test_exact_21_unique_operations_and_all_10_code_samples(self):
         expected_langs = {lang for lang, _label, _folder, _ext in EXPECTED_SNIPPET_SPECS}
         found = {}
         for path, item in self.doc["paths"].items():
@@ -158,7 +163,7 @@ check_node(tree, '$')
         langs = {c["lang"] for c in cards}
         self.assertIn("typescript", langs)
         self.assertNotIn("node", langs)
-        for lang in ("csharp", "typescript", "python", "go"):
+        for lang in ("csharp", "typescript", "python", "go", "java", "php", "rust", "ruby", "elixir"):
             self.assertIn(lang, langs)
         blob = "\n".join(c["description"] for c in cards)
         for coord in EXPECTED_COORDINATES:
@@ -206,3 +211,14 @@ check_node(tree, '$')
             if method in {"get", "post", "put", "delete", "patch"}
         }
         self.assertEqual(manifest_ops, spec_ops)
+
+    def test_snippets_readme_documents_milestone_3(self):
+        readme = (REPO_ROOT / "spec" / "snippets" / "README.md").read_text(encoding="utf-8")
+        for token in ("`java/`", "`php/`", "`rust/`", "`ruby/`", "`elixir/`", "`.java`", "`.php`", "`.rs`", "`.rb`", "`.ex`"):
+            self.assertIn(token, readme)
+        milestone_3_line = next(
+            (line for line in readme.splitlines() if line.startswith("| Milestone 3 |")),
+            "",
+        )
+        self.assertIn("Complete", milestone_3_line)
+        self.assertNotIn("`.exs`", milestone_3_line)

@@ -41,7 +41,7 @@ class ScalarDocsTest(unittest.TestCase):
 
             staged_spec = load_yaml(site / "openapi.yaml")
             ext_refs = [r for r in collect_refs(staged_spec) if not r.startswith("#/")]
-            self.assertEqual(len(ext_refs), 105)
+            self.assertEqual(len(ext_refs), 210)
             snippets_root = (site / "snippets").resolve()
             for ref in ext_refs:
                 target = (site / ref).resolve()
