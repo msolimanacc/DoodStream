@@ -1,0 +1,15 @@
+{
+  "msg": "OK",
+  "server_time": "2017-08-11 04:30:07",
+  "status": 200,
+  "result": [
+    {
+      "reported_on": "2017-08-11 04:30:07",
+      "protected_download": "yyy",
+      "protected_embed": "zzz",
+      "file_code": "xxx",
+      "fld_id": "0",
+      "disabled_on": "2017-08-11 05:00:07"
+    }
+  ]
+}

@@ -1,0 +1,237 @@
+{
+  "version": "1.0.0",
+  "source": "https://doodstream.com/api-docs",
+  "fixtures": [
+    {
+      "file": "account_info.json",
+      "operationId": "getAccountInfo",
+      "kind": "happy",
+      "format": "json",
+      "quirks": ["premim_expire_typo", "numeric_string_storage_used"]
+    },
+    {
+      "file": "account_stats.json",
+      "operationId": "getAccountStats",
+      "kind": "happy",
+      "format": "json",
+      "quirks": ["numeric_string_counts", "decimal_string_money"]
+    },
+    {
+      "file": "dmca_list.json",
+      "operationId": "getDmcaList",
+      "kind": "happy",
+      "format": "json",
+      "quirks": ["snake_case_file_code", "fld_id_key"]
+    },
+    {
+      "file": "upload_server.json",
+      "operationId": "getUploadServer",
+      "kind": "happy",
+      "format": "json",
+      "quirks": []
+    },
+    {
+      "file": "upload_local_file.json",
+      "operationId": "uploadLocalFile",
+      "kind": "happy",
+      "format": "json",
+      "quirks": ["no_underscore_filecode", "protected_dl_abbreviation", "numeric_string_size_length"]
+    },
+    {
+      "file": "file_clone.json",
+      "operationId": "cloneFile",
+      "kind": "happy",
+      "format": "json",
+      "quirks": ["no_underscore_filecode", "protected_download_full_key"]
+    },
+    {
+      "file": "remote_upload_add.json",
+      "operationId": "addRemoteUpload",
+      "kind": "happy",
+      "format": "json",
+      "quirks": ["top_level_slot_metadata", "no_underscore_filecode", "numeric_string_slots"]
+    },
+    {
+      "file": "remote_upload_list.json",
+      "operationId": "listRemoteUploads",
+      "kind": "happy",
+      "format": "json",
+      "quirks": ["snake_case_file_code", "folder_id_key", "numeric_string_bytes"]
+    },
+    {
+      "file": "remote_upload_status.json",
+      "operationId": "getRemoteUploadStatus",
+      "kind": "happy",
+      "format": "json",
+      "quirks": ["snake_case_file_code", "folder_id_key", "numeric_string_bytes"]
+    },
+    {
+      "file": "remote_upload_slots.json",
+      "operationId": "getRemoteUploadSlots",
+      "kind": "happy",
+      "format": "json",
+      "quirks": ["top_level_slot_metadata", "numeric_string_slots"]
+    },
+    {
+      "file": "remote_upload_actions.json",
+      "operationId": "performRemoteUploadActions",
+      "kind": "happy",
+      "format": "json",
+      "quirks": ["no_result_envelope"]
+    },
+    {
+      "file": "folder_create.json",
+      "operationId": "createFolder",
+      "kind": "happy",
+      "format": "json",
+      "quirks": ["fld_id_key"]
+    },
+    {
+      "file": "folder_rename.json",
+      "operationId": "renameFolder",
+      "kind": "happy",
+      "format": "json",
+      "quirks": []
+    },
+    {
+      "file": "folder_list.json",
+      "operationId": "listFolder",
+      "kind": "happy",
+      "format": "json",
+      "quirks": ["public_reserved_keyword", "string_boolean_public", "int_flag_canplay", "numeric_string_length_views"]
+    },
+    {
+      "file": "file_list.json",
+      "operationId": "listFiles",
+      "kind": "happy",
+      "format": "json",
+      "quirks": ["public_reserved_keyword", "numeric_string_results_total", "numeric_string_length_views"]
+    },
+    {
+      "file": "file_check.json",
+      "operationId": "checkFileStatus",
+      "kind": "happy",
+      "format": "json",
+      "quirks": ["no_underscore_filecode"]
+    },
+    {
+      "file": "file_info.json",
+      "operationId": "getFileInfo",
+      "kind": "happy",
+      "format": "json",
+      "quirks": ["no_underscore_filecode", "protected_dl_abbreviation", "empty_string_last_view"]
+    },
+    {
+      "file": "file_image.json",
+      "operationId": "getFileImages",
+      "kind": "happy",
+      "format": "json",
+      "quirks": ["no_underscore_filecode"]
+    },
+    {
+      "file": "file_rename.json",
+      "operationId": "renameFile",
+      "kind": "happy",
+      "format": "json",
+      "quirks": ["string_boolean_result"]
+    },
+    {
+      "file": "file_move.json",
+      "operationId": "moveFile",
+      "kind": "happy",
+      "format": "json",
+      "quirks": ["string_boolean_result"]
+    },
+    {
+      "file": "search_videos.json",
+      "operationId": "searchVideos",
+      "kind": "happy",
+      "format": "json",
+      "quirks": ["live_array_result", "public_reserved_keyword"]
+    },
+    {
+      "file": "error_rate_limit_429_string_status.json",
+      "operationId": null,
+      "kind": "error",
+      "format": "json",
+      "quirks": ["string_envelope_status"]
+    },
+    {
+      "file": "error_invalid_key_403.json",
+      "operationId": null,
+      "kind": "error",
+      "format": "json",
+      "quirks": ["api_error_in_http_200"]
+    },
+    {
+      "file": "error_not_found_404.json",
+      "operationId": null,
+      "kind": "error",
+      "format": "json",
+      "quirks": ["api_error_in_http_200"]
+    },
+    {
+      "file": "account_stats_empty_object.json",
+      "operationId": "getAccountStats",
+      "kind": "quirk",
+      "format": "json",
+      "quirks": ["empty_object_instead_of_array"]
+    },
+    {
+      "file": "account_info_premium_typo_and_string_storage.json",
+      "operationId": "getAccountInfo",
+      "kind": "quirk",
+      "format": "json",
+      "quirks": ["premim_expire_typo", "numeric_string_storage_left"]
+    },
+    {
+      "file": "account_info_unlimited_storage.json",
+      "operationId": "getAccountInfo",
+      "kind": "quirk",
+      "format": "json",
+      "quirks": ["unlimited_storage_left_string", "premim_expire_typo"]
+    },
+    {
+      "file": "folder_rename_string_true.json",
+      "operationId": "renameFolder",
+      "kind": "quirk",
+      "format": "json",
+      "quirks": ["string_boolean_result"]
+    },
+    {
+      "file": "folder_list_only_folders_missing_files.json",
+      "operationId": "listFolder",
+      "kind": "quirk",
+      "format": "json",
+      "quirks": ["missing_files_key_when_only_folders"]
+    },
+    {
+      "file": "file_list_public_field.json",
+      "operationId": "listFiles",
+      "kind": "quirk",
+      "format": "json",
+      "quirks": ["public_reserved_keyword", "string_boolean_public"]
+    },
+    {
+      "file": "search_videos_live_array.json",
+      "operationId": "searchVideos",
+      "kind": "quirk",
+      "format": "json",
+      "quirks": ["live_array_result", "public_reserved_keyword"]
+    },
+    {
+      "file": "search_videos_doc_string_true.json",
+      "operationId": "searchVideos",
+      "kind": "quirk",
+      "format": "json",
+      "quirks": ["doc_string_true_instead_of_array"]
+    },
+    {
+      "file": "upload_cdn_html_error.txt",
+      "operationId": "uploadLocalFile",
+      "kind": "error",
+      "format": "text",
+      "quirks": ["non_json_html_cdn_error"]
+    }
+  ]
+}
