@@ -61,25 +61,79 @@ RSpec.describe "DoodStreamSDK Streaming Uploads & Multipart Safety" do
     file&.close!
   end
 
-  it "does not buffer or retry non-seekable IO.pipe on 429" do
+  it "streams non-seekable IO.pipe chunked without buffering or retrying on 429 and sanitizes headers" do
     read_io, write_io = IO.pipe
     writer = Thread.new do
       write_io.write("piped-video-bytes")
       write_io.close
     end
 
+    captured_body = nil
+    captured_headers = nil
     stub = stub_request(:post, "#{upload_url}?#{api_key}")
-           .to_return(status: 429, body: read_fixture("error_rate_limit_429_string_status.json"))
+           .to_return do |request|
+             captured_body = request.body.to_s
+             captured_headers = request.headers.transform_keys(&:downcase)
+             { status: 429, body: read_fixture("error_rate_limit_429_string_status.json") }
+           end
 
     expect do
-      client.upload.upload_file(read_io, filename: "pipe.mp4", upload_server_url: upload_url)
+      client.upload.upload_file(
+        read_io,
+        filename: "pipe\\bad\"name\r\n.mp4",
+        content_type: "video/mp4\r\nX-Injected: yes",
+        upload_server_url: upload_url
+      )
     end.to raise_error(DoodStreamSDK::RateLimitError)
 
     expect(stub).to have_been_requested.once
+    expect(captured_body).to include("piped-video-bytes")
+    expect(captured_body).to include('filename="pipe\\\\bad\\"name.mp4"')
+    expect(captured_body).not_to include("\r\nX-Injected")
+    expect(captured_body).not_to include("\nX-Injected")
+    expect(captured_body).to include("Content-Type: video/mp4X-Injected: yes")
+    expect(captured_headers["transfer-encoding"]).to eq("chunked")
+    expect(captured_headers["content-length"]).to be_nil
     writer.join
   ensure
     read_io.close unless read_io.closed?
     write_io.close unless write_io.closed?
+  end
+
+  it "falls back to chunked streaming when a custom stream returns nil for #size" do
+    custom_stream = Class.new do
+      def initialize(data)
+        @io = StringIO.new(data)
+      end
+
+      def read(*args)
+        @io.read(*args)
+      end
+
+      def size
+        nil
+      end
+
+      def length
+        nil
+      end
+    end.new("custom-nil-size-bytes")
+
+    captured_body = nil
+    captured_headers = nil
+    stub = stub_request(:post, "#{upload_url}?#{api_key}")
+           .to_return do |request|
+             captured_body = request.body.to_s
+             captured_headers = request.headers.transform_keys(&:downcase)
+             { status: 200, body: read_fixture("upload_local_file.json"), headers: { "Content-Type" => "application/json" } }
+           end
+
+    uploaded = client.upload.upload_file(custom_stream, filename: "custom.mp4", upload_server_url: upload_url)
+    expect(uploaded.file_code).to eq("xxx")
+    expect(stub).to have_been_requested.once
+    expect(captured_body).to include("custom-nil-size-bytes")
+    expect(captured_headers["transfer-encoding"]).to eq("chunked")
+    expect(captured_headers["content-length"]).to be_nil
   end
 
   it "retries upload_file_replayable factory on 429 reusing upload_server_url and closes every yielded IO" do

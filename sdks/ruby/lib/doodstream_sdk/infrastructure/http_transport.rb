@@ -178,23 +178,26 @@ module DoodStreamSDK
     def detect_io_length(io)
       if io.respond_to?(:stat)
         stat = io.stat
-        if stat.file?
-          offset = io.respond_to?(:pos) ? io.pos : 0
-          return [stat.size - offset, 0].max
-        end
+        return remaining_bytes(io, stat.size) if stat.file? && stat.size.is_a?(Integer)
       end
       if io.respond_to?(:size)
-        offset = io.respond_to?(:pos) ? io.pos : 0
-        return [io.size - offset, 0].max
+        size = io.size
+        return remaining_bytes(io, size) if size.is_a?(Integer)
       end
       if io.respond_to?(:length)
-        offset = io.respond_to?(:pos) ? io.pos : 0
-        return [io.length - offset, 0].max
+        length = io.length
+        return remaining_bytes(io, length) if length.is_a?(Integer)
       end
 
       nil
     rescue Errno::ESPIPE, IOError, NotImplementedError, SystemCallError
       nil
+    end
+
+    def remaining_bytes(io, total)
+      offset = io.respond_to?(:pos) ? io.pos : 0
+      offset = 0 unless offset.is_a?(Integer)
+      [total - offset, 0].max
     end
   end
 end
