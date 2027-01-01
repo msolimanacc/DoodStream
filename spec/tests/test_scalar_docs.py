@@ -41,11 +41,15 @@ class ScalarDocsTest(unittest.TestCase):
 
             staged_spec = load_yaml(site / "openapi.yaml")
             ext_refs = [r for r in collect_refs(staged_spec) if not r.startswith("#/")]
-            self.assertGreaterEqual(len(ext_refs), 21)
+            self.assertEqual(len(ext_refs), 105)
+            snippets_root = (site / "snippets").resolve()
             for ref in ext_refs:
                 target = (site / ref).resolve()
                 self.assertTrue(target.is_file(), f"Broken staged $ref: {ref}")
-                self.assertTrue(str(target).startswith(str(site.resolve())))
+                self.assertTrue(str(target).startswith(str(snippets_root)), f"Ref escapes snippets/: {ref}")
+                content = target.read_text(encoding="utf-8")
+                self.assertGreater(len(content.strip()), 0, f"Empty staged snippet: {ref}")
+                self.assertIn("DOODSTREAM_API_KEY", content, f"Missing DOODSTREAM_API_KEY in staged snippet: {ref}")
 
     def test_readme_documents_self_hosted_scalar_proxy_opt_in(self):
         readme = (DOCS_DIR / "README.md").read_text(encoding="utf-8")

@@ -45,7 +45,8 @@ info:
         ```bash
         dotnet add package DoodStream.Sdk
         ```
-    - lang: node
+    - lang: typescript
+      label: TypeScript / Node
       description: |
         TypeScript / Node.js 26 LTS, React Native 0.89 / Expo SDK 58 & Web (`@msolimanacc/doodstream-sdk`):
         ```bash
@@ -200,6 +201,22 @@ paths:
           label: cURL
           source:
             $ref: "./snippets/curl/getAccountInfo.sh"
+        - lang: csharp
+          label: C#
+          source:
+            $ref: "./snippets/csharp/getAccountInfo.cs"
+        - lang: typescript
+          label: TypeScript
+          source:
+            $ref: "./snippets/typescript/getAccountInfo.ts"
+        - lang: python
+          label: Python
+          source:
+            $ref: "./snippets/python/getAccountInfo.py"
+        - lang: go
+          label: Go
+          source:
+            $ref: "./snippets/go/getAccountInfo.go"
 
   /account/stats:
     get:
@@ -273,6 +290,22 @@ paths:
           label: cURL
           source:
             $ref: "./snippets/curl/getAccountStats.sh"
+        - lang: csharp
+          label: C#
+          source:
+            $ref: "./snippets/csharp/getAccountStats.cs"
+        - lang: typescript
+          label: TypeScript
+          source:
+            $ref: "./snippets/typescript/getAccountStats.ts"
+        - lang: python
+          label: Python
+          source:
+            $ref: "./snippets/python/getAccountStats.py"
+        - lang: go
+          label: Go
+          source:
+            $ref: "./snippets/go/getAccountStats.go"
 
   /dmca/list:
     get:
@@ -324,6 +357,22 @@ paths:
           label: cURL
           source:
             $ref: "./snippets/curl/getDmcaList.sh"
+        - lang: csharp
+          label: C#
+          source:
+            $ref: "./snippets/csharp/getDmcaList.cs"
+        - lang: typescript
+          label: TypeScript
+          source:
+            $ref: "./snippets/typescript/getDmcaList.ts"
+        - lang: python
+          label: Python
+          source:
+            $ref: "./snippets/python/getDmcaList.py"
+        - lang: go
+          label: Go
+          source:
+            $ref: "./snippets/go/getDmcaList.go"
 
   /upload/server:
     get:
@@ -354,6 +403,22 @@ paths:
           label: cURL
           source:
             $ref: "./snippets/curl/getUploadServer.sh"
+        - lang: csharp
+          label: C#
+          source:
+            $ref: "./snippets/csharp/getUploadServer.cs"
+        - lang: typescript
+          label: TypeScript
+          source:
+            $ref: "./snippets/typescript/getUploadServer.ts"
+        - lang: python
+          label: Python
+          source:
+            $ref: "./snippets/python/getUploadServer.py"
+        - lang: go
+          label: Go
+          source:
+            $ref: "./snippets/go/getUploadServer.go"
 
   /upload/{node}:
     post:
@@ -438,6 +503,22 @@ paths:
           label: cURL
           source:
             $ref: "./snippets/curl/uploadLocalFile.sh"
+        - lang: csharp
+          label: C#
+          source:
+            $ref: "./snippets/csharp/uploadLocalFile.cs"
+        - lang: typescript
+          label: TypeScript
+          source:
+            $ref: "./snippets/typescript/uploadLocalFile.ts"
+        - lang: python
+          label: Python
+          source:
+            $ref: "./snippets/python/uploadLocalFile.py"
+        - lang: go
+          label: Go
+          source:
+            $ref: "./snippets/go/uploadLocalFile.go"
 
   /file/clone:
     get:
@@ -480,6 +561,22 @@ paths:
           label: cURL
           source:
             $ref: "./snippets/curl/cloneFile.sh"
+        - lang: csharp
+          label: C#
+          source:
+            $ref: "./snippets/csharp/cloneFile.cs"
+        - lang: typescript
+          label: TypeScript
+          source:
+            $ref: "./snippets/typescript/cloneFile.ts"
+        - lang: python
+          label: Python
+          source:
+            $ref: "./snippets/python/cloneFile.py"
+        - lang: go
+          label: Go
+          source:
+            $ref: "./snippets/go/cloneFile.go"
 
   /upload/url:
     get:
@@ -531,6 +628,22 @@ paths:
           label: cURL
           source:
             $ref: "./snippets/curl/addRemoteUpload.sh"
+        - lang: csharp
+          label: C#
+          source:
+            $ref: "./snippets/csharp/addRemoteUpload.cs"
+        - lang: typescript
+          label: TypeScript
+          source:
+            $ref: "./snippets/typescript/addRemoteUpload.ts"
+        - lang: python
+          label: Python
+          source:
+            $ref: "./snippets/python/addRemoteUpload.py"
+        - lang: go
+          label: Go
+          source:
+            $ref: "./snippets/go/addRemoteUpload.go"
 
   /urlupload/list:
     get:
@@ -570,6 +683,22 @@ paths:
           label: cURL
           source:
             $ref: "./snippets/curl/listRemoteUploads.sh"
+        - lang: csharp
+          label: C#
+          source:
+            $ref: "./snippets/csharp/listRemoteUploads.cs"
+        - lang: typescript
+          label: TypeScript
+          source:
+            $ref: "./snippets/typescript/listRemoteUploads.ts"
+        - lang: python
+          label: Python
+          source:
+            $ref: "./snippets/python/listRemoteUploads.py"
+        - lang: go
+          label: Go
+          source:
+            $ref: "./snippets/go/listRemoteUploads.go"
 
   /urlupload/status:
     get:
@@ -613,6 +742,22 @@ paths:
           label: cURL
           source:
             $ref: "./snippets/curl/getRemoteUploadStatus.sh"
+        - lang: csharp
+          label: C#
+          source:
+            $ref: "./snippets/csharp/getRemoteUploadStatus.cs"
+        - lang: typescript
+          label: TypeScript
+          source:
+            $ref: "./snippets/typescript/getRemoteUploadStatus.ts"
+        - lang: python
+          label: Python
+          source:
+            $ref: "./snippets/python/getRemoteUploadStatus.py"
+        - lang: go
+          label: Go
+          source:
+            $ref: "./snippets/go/getRemoteUploadStatus.go"
 
   /urlupload/slots:
     get:
@@ -646,6 +791,22 @@ paths:
           label: cURL
           source:
             $ref: "./snippets/curl/getRemoteUploadSlots.sh"
+        - lang: csharp
+          label: C#
+          source:
+            $ref: "./snippets/csharp/getRemoteUploadSlots.cs"
+        - lang: typescript
+          label: TypeScript
+          source:
+            $ref: "./snippets/typescript/getRemoteUploadSlots.ts"
+        - lang: python
+          label: Python
+          source:
+            $ref: "./snippets/python/getRemoteUploadSlots.py"
+        - lang: go
+          label: Go
+          source:
+            $ref: "./snippets/go/getRemoteUploadSlots.go"
 
   /urlupload/actions:
     get:
@@ -713,6 +874,22 @@ paths:
           label: cURL
           source:
             $ref: "./snippets/curl/performRemoteUploadActions.sh"
+        - lang: csharp
+          label: C#
+          source:
+            $ref: "./snippets/csharp/performRemoteUploadActions.cs"
+        - lang: typescript
+          label: TypeScript
+          source:
+            $ref: "./snippets/typescript/performRemoteUploadActions.ts"
+        - lang: python
+          label: Python
+          source:
+            $ref: "./snippets/python/performRemoteUploadActions.py"
+        - lang: go
+          label: Go
+          source:
+            $ref: "./snippets/go/performRemoteUploadActions.go"
 
   /folder/create:
     get:
@@ -756,6 +933,22 @@ paths:
           label: cURL
           source:
             $ref: "./snippets/curl/createFolder.sh"
+        - lang: csharp
+          label: C#
+          source:
+            $ref: "./snippets/csharp/createFolder.cs"
+        - lang: typescript
+          label: TypeScript
+          source:
+            $ref: "./snippets/typescript/createFolder.ts"
+        - lang: python
+          label: Python
+          source:
+            $ref: "./snippets/python/createFolder.py"
+        - lang: go
+          label: Go
+          source:
+            $ref: "./snippets/go/createFolder.go"
 
   /folder/rename:
     get:
@@ -808,6 +1001,22 @@ paths:
           label: cURL
           source:
             $ref: "./snippets/curl/renameFolder.sh"
+        - lang: csharp
+          label: C#
+          source:
+            $ref: "./snippets/csharp/renameFolder.cs"
+        - lang: typescript
+          label: TypeScript
+          source:
+            $ref: "./snippets/typescript/renameFolder.ts"
+        - lang: python
+          label: Python
+          source:
+            $ref: "./snippets/python/renameFolder.py"
+        - lang: go
+          label: Go
+          source:
+            $ref: "./snippets/go/renameFolder.go"
 
   /folder/list:
     get:
@@ -888,6 +1097,22 @@ paths:
           label: cURL
           source:
             $ref: "./snippets/curl/listFolders.sh"
+        - lang: csharp
+          label: C#
+          source:
+            $ref: "./snippets/csharp/listFolders.cs"
+        - lang: typescript
+          label: TypeScript
+          source:
+            $ref: "./snippets/typescript/listFolders.ts"
+        - lang: python
+          label: Python
+          source:
+            $ref: "./snippets/python/listFolders.py"
+        - lang: go
+          label: Go
+          source:
+            $ref: "./snippets/go/listFolders.go"
 
   /file/list:
     get:
@@ -960,6 +1185,22 @@ paths:
           label: cURL
           source:
             $ref: "./snippets/curl/listFiles.sh"
+        - lang: csharp
+          label: C#
+          source:
+            $ref: "./snippets/csharp/listFiles.cs"
+        - lang: typescript
+          label: TypeScript
+          source:
+            $ref: "./snippets/typescript/listFiles.ts"
+        - lang: python
+          label: Python
+          source:
+            $ref: "./snippets/python/listFiles.py"
+        - lang: go
+          label: Go
+          source:
+            $ref: "./snippets/go/listFiles.go"
 
   /file/check:
     get:
@@ -998,6 +1239,22 @@ paths:
           label: cURL
           source:
             $ref: "./snippets/curl/checkFileStatus.sh"
+        - lang: csharp
+          label: C#
+          source:
+            $ref: "./snippets/csharp/checkFileStatus.cs"
+        - lang: typescript
+          label: TypeScript
+          source:
+            $ref: "./snippets/typescript/checkFileStatus.ts"
+        - lang: python
+          label: Python
+          source:
+            $ref: "./snippets/python/checkFileStatus.py"
+        - lang: go
+          label: Go
+          source:
+            $ref: "./snippets/go/checkFileStatus.go"
 
   /file/info:
     get:
@@ -1047,6 +1304,22 @@ paths:
           label: cURL
           source:
             $ref: "./snippets/curl/getFileInfo.sh"
+        - lang: csharp
+          label: C#
+          source:
+            $ref: "./snippets/csharp/getFileInfo.cs"
+        - lang: typescript
+          label: TypeScript
+          source:
+            $ref: "./snippets/typescript/getFileInfo.ts"
+        - lang: python
+          label: Python
+          source:
+            $ref: "./snippets/python/getFileInfo.py"
+        - lang: go
+          label: Go
+          source:
+            $ref: "./snippets/go/getFileInfo.go"
 
   /file/image:
     get:
@@ -1089,6 +1362,22 @@ paths:
           label: cURL
           source:
             $ref: "./snippets/curl/getFileImages.sh"
+        - lang: csharp
+          label: C#
+          source:
+            $ref: "./snippets/csharp/getFileImages.cs"
+        - lang: typescript
+          label: TypeScript
+          source:
+            $ref: "./snippets/typescript/getFileImages.ts"
+        - lang: python
+          label: Python
+          source:
+            $ref: "./snippets/python/getFileImages.py"
+        - lang: go
+          label: Go
+          source:
+            $ref: "./snippets/go/getFileImages.go"
 
   /file/rename:
     get:
@@ -1131,6 +1420,22 @@ paths:
           label: cURL
           source:
             $ref: "./snippets/curl/renameFile.sh"
+        - lang: csharp
+          label: C#
+          source:
+            $ref: "./snippets/csharp/renameFile.cs"
+        - lang: typescript
+          label: TypeScript
+          source:
+            $ref: "./snippets/typescript/renameFile.ts"
+        - lang: python
+          label: Python
+          source:
+            $ref: "./snippets/python/renameFile.py"
+        - lang: go
+          label: Go
+          source:
+            $ref: "./snippets/go/renameFile.go"
 
   /file/move:
     get:
@@ -1168,6 +1473,22 @@ paths:
           label: cURL
           source:
             $ref: "./snippets/curl/moveFile.sh"
+        - lang: csharp
+          label: C#
+          source:
+            $ref: "./snippets/csharp/moveFile.cs"
+        - lang: typescript
+          label: TypeScript
+          source:
+            $ref: "./snippets/typescript/moveFile.ts"
+        - lang: python
+          label: Python
+          source:
+            $ref: "./snippets/python/moveFile.py"
+        - lang: go
+          label: Go
+          source:
+            $ref: "./snippets/go/moveFile.go"
 
   /search/videos:
     get:
@@ -1227,6 +1548,22 @@ paths:
           label: cURL
           source:
             $ref: "./snippets/curl/searchVideos.sh"
+        - lang: csharp
+          label: C#
+          source:
+            $ref: "./snippets/csharp/searchVideos.cs"
+        - lang: typescript
+          label: TypeScript
+          source:
+            $ref: "./snippets/typescript/searchVideos.ts"
+        - lang: python
+          label: Python
+          source:
+            $ref: "./snippets/python/searchVideos.py"
+        - lang: go
+          label: Go
+          source:
+            $ref: "./snippets/go/searchVideos.go"
 
 components:
   securitySchemes:
