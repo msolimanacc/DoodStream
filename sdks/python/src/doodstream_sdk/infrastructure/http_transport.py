@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import math
 import uuid
 from collections.abc import AsyncIterator, Iterator, Mapping
@@ -63,7 +64,7 @@ def parse_retry_after(header_value: str | None) -> float | None:
 
 
 def _escape_disposition_value(value: str) -> str:
-    return value.replace("\r", "").replace("\n", "").replace('"', '\\"')
+    return value.replace("\r", "").replace("\n", "").replace("\\", "\\\\").replace('"', '\\"')
 
 
 def _build_multipart_headers(
@@ -130,8 +131,24 @@ class _AsyncMultipartStream(httpx.AsyncByteStream):
         self._boundary = boundary
 
     async def __aiter__(self) -> AsyncIterator[bytes]:
-        for chunk in _iter_multipart_chunks(self._request, self._boundary):
-            yield chunk
+        prefix, suffix = _build_multipart_headers(
+            self._boundary,
+            self._request.fields,
+            self._request.filename,
+            self._request.content_type,
+        )
+        yield prefix
+        stream = await asyncio.to_thread(self._request.open_stream)
+        try:
+            while True:
+                chunk = await asyncio.to_thread(stream.read, UPLOAD_CHUNK_SIZE)
+                if not chunk:
+                    break
+                yield chunk
+        finally:
+            if self._request.close_stream:
+                await asyncio.to_thread(stream.close)
+        yield suffix
 
 
 def _build_default_headers(config: DoodStreamConfig) -> dict[str, str]:

@@ -483,6 +483,78 @@ public sealed class ContractTests
     }
 
     [Fact]
+    public async Task MissingEnvelopeStatusOnHttp200_ThrowsAuthOrApiException()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var handler = StubHttpMessageHandler.Queue(
+            _ => StubHttpMessageHandler.Json("""{"msg":"Invalid key"}"""),
+            _ => StubHttpMessageHandler.Json("""{"msg":"Wrong auth"}"""),
+            _ => StubHttpMessageHandler.Json("{}"),
+            _ => StubHttpMessageHandler.Json($$"""{"msg":"bad {{TestApiKey}}"}"""));
+        using var client = CreateClient(handler);
+
+        await Assert.ThrowsAsync<AuthenticationException>(() => client.Account.GetInfoAsync(ct));
+        await Assert.ThrowsAsync<AuthenticationException>(() => client.Account.GetInfoAsync(ct));
+
+        var emptyEx = await Assert.ThrowsAsync<ApiException>(() => client.Account.GetStatsAsync(cancellationToken: ct));
+        Assert.Equal(200, emptyEx.Status);
+
+        var redactedEx = await Assert.ThrowsAsync<ApiException>(() => client.RemoteUpload.RestartErrorsAsync(ct));
+        Assert.DoesNotContain(TestApiKey, redactedEx.Message);
+        Assert.DoesNotContain(TestApiKey, redactedEx.RawBodySnippet ?? string.Empty);
+    }
+
+    [Theory]
+    [InlineData("""{"msg":"OK","status":200,"result":"unexpected"}""")]
+    [InlineData("""{"msg":"OK","status":200,"result":{"foo":"bar"}}""")]
+    [InlineData("""{"msg":"OK","status":200,"result":true}""")]
+    public async Task ParseSearchVideos_RejectsUnexpectedShapes(string body)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var handler = new StubHttpMessageHandler(_ => StubHttpMessageHandler.Json(body));
+        using var client = CreateClient(handler);
+
+        await Assert.ThrowsAsync<ApiException>(() => client.Files.SearchAsync("q", ct));
+    }
+
+    [Theory]
+    [InlineData("""{"msg":"OK","status":200,"result":"unexpected"}""")]
+    [InlineData("""{"msg":"OK","status":200,"result":{"foo":"bar"}}""")]
+    public async Task ParseAccountStats_RejectsUnexpectedShapes(string body)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var handler = new StubHttpMessageHandler(_ => StubHttpMessageHandler.Json(body));
+        using var client = CreateClient(handler);
+
+        await Assert.ThrowsAsync<ApiException>(() => client.Account.GetStatsAsync(cancellationToken: ct));
+    }
+
+    [Theory]
+    [InlineData("dmca")]
+    [InlineData("remote_list")]
+    [InlineData("file_status")]
+    [InlineData("file_info")]
+    [InlineData("file_image")]
+    public async Task ListParsers_RejectUnexpectedNonArrayResult(string parser)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var handler = new StubHttpMessageHandler(_ => StubHttpMessageHandler.Json("""{"msg":"OK","status":200,"result":{"bad":1}}"""));
+        using var client = CreateClient(handler);
+
+        Task act = parser switch
+        {
+            "dmca" => client.Account.GetDmcaListAsync(cancellationToken: ct),
+            "remote_list" => client.RemoteUpload.ListAsync(ct),
+            "file_status" => client.Files.CheckStatusAsync(["abc"], ct),
+            "file_info" => client.Files.GetInfoAsync(["abc"], ct),
+            "file_image" => client.Files.GetImagesAsync(["abc"], ct),
+            _ => throw new ArgumentOutOfRangeException(nameof(parser))
+        };
+
+        await Assert.ThrowsAsync<ApiException>(() => act);
+    }
+
+    [Fact]
     public async Task AddDoodStream_RegistersClientViaHttpClientFactory()
     {
         var ct = TestContext.Current.CancellationToken;

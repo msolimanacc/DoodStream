@@ -187,9 +187,19 @@ internal static class DoodStreamJson
     {
         using var doc = ParseAndValidateEnvelope(response, apiKey, out _);
         if (!doc.RootElement.TryGetProperty("result", out var resultEl) ||
-            resultEl.ValueKind is JsonValueKind.Object or JsonValueKind.Null or JsonValueKind.String)
+            resultEl.ValueKind == JsonValueKind.Null)
         {
             return Array.Empty<AccountStat>();
+        }
+
+        if (resultEl.ValueKind == JsonValueKind.Object)
+        {
+            if (!resultEl.EnumerateObject().MoveNext())
+            {
+                return Array.Empty<AccountStat>();
+            }
+
+            throw CreateUnexpectedShapeException(response.StatusCode, apiKey, response.Body);
         }
 
         if (resultEl.ValueKind != JsonValueKind.Array)
@@ -214,7 +224,7 @@ internal static class DoodStreamJson
     public static IReadOnlyList<DmcaItem> ParseDmcaList(DoodStreamHttpResponse response, string apiKey)
     {
         using var doc = ParseAndValidateEnvelope(response, apiKey, out _);
-        if (!TryGetArray(doc.RootElement, "result", out var array))
+        if (!TryGetArrayOrEmpty(doc.RootElement, "result", response.StatusCode, apiKey, response.Body, out var array))
         {
             return Array.Empty<DmcaItem>();
         }
@@ -305,7 +315,7 @@ internal static class DoodStreamJson
     public static IReadOnlyList<RemoteUploadItem> ParseRemoteUploadList(DoodStreamHttpResponse response, string apiKey)
     {
         using var doc = ParseAndValidateEnvelope(response, apiKey, out _);
-        if (!TryGetArray(doc.RootElement, "result", out var array))
+        if (!TryGetArrayOrEmpty(doc.RootElement, "result", response.StatusCode, apiKey, response.Body, out var array))
         {
             return Array.Empty<RemoteUploadItem>();
         }
@@ -402,7 +412,7 @@ internal static class DoodStreamJson
     public static IReadOnlyList<FileStatusItem> ParseFileStatusList(DoodStreamHttpResponse response, string apiKey)
     {
         using var doc = ParseAndValidateEnvelope(response, apiKey, out _);
-        if (!TryGetArray(doc.RootElement, "result", out var array))
+        if (!TryGetArrayOrEmpty(doc.RootElement, "result", response.StatusCode, apiKey, response.Body, out var array))
         {
             return Array.Empty<FileStatusItem>();
         }
@@ -421,7 +431,7 @@ internal static class DoodStreamJson
     public static IReadOnlyList<FileInfoItem> ParseFileInfoList(DoodStreamHttpResponse response, string apiKey)
     {
         using var doc = ParseAndValidateEnvelope(response, apiKey, out _);
-        if (!TryGetArray(doc.RootElement, "result", out var array))
+        if (!TryGetArrayOrEmpty(doc.RootElement, "result", response.StatusCode, apiKey, response.Body, out var array))
         {
             return Array.Empty<FileInfoItem>();
         }
@@ -451,7 +461,7 @@ internal static class DoodStreamJson
     public static IReadOnlyList<FileImageItem> ParseFileImageList(DoodStreamHttpResponse response, string apiKey)
     {
         using var doc = ParseAndValidateEnvelope(response, apiKey, out _);
-        if (!TryGetArray(doc.RootElement, "result", out var array))
+        if (!TryGetArrayOrEmpty(doc.RootElement, "result", response.StatusCode, apiKey, response.Body, out var array))
         {
             return Array.Empty<FileImageItem>();
         }
@@ -474,17 +484,36 @@ internal static class DoodStreamJson
     public static IReadOnlyList<FileListItem> ParseSearchVideos(DoodStreamHttpResponse response, string apiKey)
     {
         using var doc = ParseAndValidateEnvelope(response, apiKey, out _);
-        if (!doc.RootElement.TryGetProperty("result", out var resultEl))
+        if (!doc.RootElement.TryGetProperty("result", out var resultEl) ||
+            resultEl.ValueKind == JsonValueKind.Null)
         {
             return Array.Empty<FileListItem>();
         }
 
-        return resultEl.ValueKind switch
+        if (resultEl.ValueKind == JsonValueKind.Array)
         {
-            JsonValueKind.Array => ParseFileListItems(resultEl),
-            JsonValueKind.String or JsonValueKind.Object or JsonValueKind.Null or JsonValueKind.True or JsonValueKind.False => Array.Empty<FileListItem>(),
-            _ => throw CreateUnexpectedShapeException(response.StatusCode, apiKey, response.Body)
-        };
+            return ParseFileListItems(resultEl);
+        }
+
+        if (resultEl.ValueKind == JsonValueKind.String)
+        {
+            var normalized = resultEl.GetString()?.Trim();
+            if (string.IsNullOrEmpty(normalized) ||
+                string.Equals(normalized, "true", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(normalized, "false", StringComparison.OrdinalIgnoreCase))
+            {
+                return Array.Empty<FileListItem>();
+            }
+
+            throw CreateUnexpectedShapeException(response.StatusCode, apiKey, response.Body);
+        }
+
+        if (resultEl.ValueKind == JsonValueKind.Object && !resultEl.EnumerateObject().MoveNext())
+        {
+            return Array.Empty<FileListItem>();
+        }
+
+        throw CreateUnexpectedShapeException(response.StatusCode, apiKey, response.Body);
     }
 
     private static IReadOnlyList<FileListItem> ParseFileListItems(JsonElement array)
@@ -536,16 +565,43 @@ internal static class DoodStreamJson
             var root = doc.RootElement;
             var msg = ApiKeyRedactor.Redact(ReadString(root, "msg"), apiKey);
             var serverTime = ReadNullableString(root, "server_time");
-            var envelopeStatus = root.TryGetProperty("status", out var statusEl)
+            var httpOk = response.StatusCode is >= 200 and <= 299;
+            var hasStatus = root.TryGetProperty("status", out var statusEl) && statusEl.ValueKind != JsonValueKind.Null;
+            if (httpOk && !hasStatus)
+            {
+                var snippet = ApiKeyRedactor.CreateSnippet(response.Body, apiKey);
+                doc.Dispose();
+                if (IsAuthFailureMessage(msg))
+                {
+                    var authDisplay = string.IsNullOrWhiteSpace(msg)
+                        ? $"DoodStream authentication failed (HTTP {response.StatusCode})."
+                        : $"DoodStream authentication failed (HTTP {response.StatusCode}): {msg}";
+                    throw new AuthenticationException(authDisplay, response.StatusCode, msg, serverTime);
+                }
+
+                var missingStatusMessage = msg.Length > 0
+                    ? $"DoodStream API response is missing required 'status' field (HTTP {response.StatusCode}): {msg}"
+                    : $"DoodStream API response is missing required 'status' field (HTTP {response.StatusCode}): {snippet}";
+                throw new ApiException(
+                    response.StatusCode,
+                    missingStatusMessage,
+                    serverTime,
+                    rawBodySnippet: snippet);
+            }
+
+            var envelopeStatus = hasStatus
                 ? statusEl.Deserialize<int>(SerializerOptions)
                 : response.StatusCode;
 
             metadata = new ResponseMetadata(envelopeStatus, msg, serverTime);
 
-            var httpOk = response.StatusCode is >= 200 and <= 299;
             if (!httpOk || envelopeStatus != 200)
             {
-                var effectiveStatus = envelopeStatus != 200 ? envelopeStatus : response.StatusCode;
+                var effectiveStatus = !httpOk
+                    ? (hasStatus && envelopeStatus is 401 or 403 or 404 or 429
+                        ? envelopeStatus
+                        : response.StatusCode)
+                    : envelopeStatus;
                 doc.Dispose();
                 throw MapStatusException(effectiveStatus, msg, serverTime, response.RetryAfter);
             }
@@ -581,6 +637,11 @@ internal static class DoodStreamJson
         };
     }
 
+    private static bool IsAuthFailureMessage(string msg) =>
+        msg.Contains("invalid key", StringComparison.OrdinalIgnoreCase) ||
+        msg.Contains("invalid api key", StringComparison.OrdinalIgnoreCase) ||
+        msg.Contains("wrong auth", StringComparison.OrdinalIgnoreCase);
+
     private static DoodStreamException MapStatusException(
         int status,
         string msg,
@@ -591,10 +652,7 @@ internal static class DoodStreamJson
             ? $"DoodStream API error (status {status})."
             : $"DoodStream API error (status {status}): {msg}";
 
-        var isInvalidKeyMessage = msg.Contains("invalid key", StringComparison.OrdinalIgnoreCase) ||
-                                  msg.Contains("invalid api key", StringComparison.OrdinalIgnoreCase);
-
-        if (status is 401 or 403 || isInvalidKeyMessage)
+        if (status is 401 or 403 || IsAuthFailureMessage(msg))
         {
             return new AuthenticationException(display, status, msg, serverTime);
         }
@@ -641,6 +699,29 @@ internal static class DoodStreamJson
 
         array = default;
         return false;
+    }
+
+    private static bool TryGetArrayOrEmpty(
+        JsonElement parent,
+        string propertyName,
+        int statusCode,
+        string apiKey,
+        string body,
+        out JsonElement array)
+    {
+        if (!parent.TryGetProperty(propertyName, out var el) || el.ValueKind == JsonValueKind.Null)
+        {
+            array = default;
+            return false;
+        }
+
+        if (el.ValueKind == JsonValueKind.Array)
+        {
+            array = el;
+            return true;
+        }
+
+        throw CreateUnexpectedShapeException(statusCode, apiKey, body);
     }
 
     private static string ReadString(JsonElement el, string name)

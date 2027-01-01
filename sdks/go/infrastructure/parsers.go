@@ -224,7 +224,8 @@ func ParseEnvelope(resp *domain.HTTPResponse, apiKey string) (map[string]json.Ra
 
 	if resp.StatusCode >= 400 {
 		effectiveStatus := resp.StatusCode
-		if envStatus != 200 {
+		switch envStatus {
+		case 401, 403, 404, 429:
 			effectiveStatus = envStatus
 		}
 		return nil, domain.ResponseMetadata{}, mapEnvelopeError(effectiveStatus, apiMsg, serverTime, snippet, apiKey, resp)

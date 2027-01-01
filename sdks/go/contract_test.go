@@ -762,4 +762,19 @@ func TestEnvelopeErrorMapping(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("HTTP 429 with body status 500 preserves RateLimitError", func(t *testing.T) {
+		client, _ := newMockClient(t, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusTooManyRequests)
+			_, _ = w.Write([]byte(`{"msg":"Slow down","status":500}`))
+		})
+		_, err := client.Account.GetInfo(ctx)
+		var rlErr *doodstream.RateLimitError
+		if !errors.As(err, &rlErr) {
+			t.Fatalf("expected *RateLimitError, got %T (%v)", err, err)
+		}
+		if rlErr.Status != 429 {
+			t.Errorf("expected status 429, got %d", rlErr.Status)
+		}
+	})
 }

@@ -390,6 +390,25 @@ def test_account_info_premium_expire_fallback_and_folder_list_null_lists() -> No
             {
                 "msg": "OK",
                 "status": 200,
+                "result": {
+                    "email": "a@b.com",
+                    "balance": "1.23000",
+                    "storage_used": 10,
+                    "storage_left": None,
+                    "premim_expire": "",
+                    "premium_expire": "2029-06-01 00:00:00",
+                },
+            }
+        )
+    ) as client:
+        info = client.account.get_info()
+        assert info.premium_expire == "2029-06-01 00:00:00"
+
+    with _make_client(
+        lambda _: raw_json_response(
+            {
+                "msg": "OK",
+                "status": 200,
                 "result": {"folders": None, "files": None},
             }
         )

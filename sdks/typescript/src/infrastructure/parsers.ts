@@ -58,7 +58,7 @@ export function parseAccountInfo(response: HttpResponse, apiKey: string): Accoun
   const env = parseAndValidateEnvelope(response, apiKey);
   const result = requireObject(env.root.result, "account/info result", response, apiKey);
   const storageLeftInfo = parseStorageLeft(result.storage_left);
-  const premiumRaw = result.premim_expire ?? result.premium_expire;
+  const premiumExpire = asNullableString(result.premim_expire) ?? asNullableString(result.premium_expire);
 
   return {
     email: asString(result.email),
@@ -66,7 +66,7 @@ export function parseAccountInfo(response: HttpResponse, apiKey: string): Accoun
     storageUsed: parseRequiredInt(result.storage_used, "storage_used", response, apiKey),
     storageLeft: storageLeftInfo.storageLeft,
     isStorageUnlimited: storageLeftInfo.isStorageUnlimited,
-    premiumExpire: asNullableString(premiumRaw),
+    premiumExpire,
   };
 }
 
@@ -382,10 +382,16 @@ function parseAndValidateEnvelope(response: HttpResponse, apiKey: string): Parse
   const rawMsg = typeof parsed.msg === "string" ? parsed.msg : "";
   const msg = redactApiKey(rawMsg, apiKey);
   const serverTime = asNullableString(parsed.server_time);
-  const effectiveStatus =
-    envelopeStatus !== undefined && envelopeStatus !== 200 ? envelopeStatus : response.statusCode;
-
   const isHttpOk = response.statusCode >= 200 && response.statusCode < 300;
+  const effectiveStatus = isHttpOk
+    ? (envelopeStatus ?? response.statusCode)
+    : envelopeStatus === 401 ||
+        envelopeStatus === 403 ||
+        envelopeStatus === 404 ||
+        envelopeStatus === 429
+      ? envelopeStatus
+      : response.statusCode;
+
   if (isHttpOk && envelopeStatus === undefined) {
     const snippet = createRedactedSnippet(response.body, apiKey);
     const errorMessage = msg
@@ -437,6 +443,7 @@ function throwMappedError(
     status === 401 ||
     status === 403 ||
     lowerMsg.includes("invalid key") ||
+    lowerMsg.includes("invalid api key") ||
     lowerMsg.includes("wrong auth")
   ) {
     throw new AuthenticationError(message, { status, apiMessage, serverTime });

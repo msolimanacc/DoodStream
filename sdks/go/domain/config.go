@@ -32,7 +32,7 @@ const (
 
 var (
 	configQueryKeyPattern = regexp.MustCompile(`(?i)([?&](?:api_key|key)=)([^&\s"'#]*)`)
-	configBareKeyPattern  = regexp.MustCompile(`(\?)([^=&\s"'#]+)(?:$|[\s"'#])`)
+	configBareKeyPattern  = regexp.MustCompile(`(\?)([^=&\s"'#]+)([&\s"'#]|$)`)
 )
 
 // RetryPolicy configures idempotency-safe exponential backoff retries.
@@ -100,13 +100,6 @@ func redactConfigURL(raw, apiKey string) string {
 		out = strings.ReplaceAll(out, apiKey, redactedPlaceholder)
 	}
 	out = configQueryKeyPattern.ReplaceAllString(out, "${1}"+redactedPlaceholder)
-	out = configBareKeyPattern.ReplaceAllStringFunc(out, func(m string) string {
-		// Preserve trailing delimiter if present.
-		last := m[len(m)-1]
-		if last == ' ' || last == '\t' || last == '\n' || last == '\r' || last == '"' || last == '\'' || last == '#' {
-			return "?" + redactedPlaceholder + string(last)
-		}
-		return "?" + redactedPlaceholder
-	})
+	out = configBareKeyPattern.ReplaceAllString(out, "${1}"+redactedPlaceholder+"${3}")
 	return out
 }

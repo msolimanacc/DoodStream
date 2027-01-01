@@ -20,7 +20,7 @@ const (
 var (
 	jsonKeyPattern = regexp.MustCompile(`(?i)("(?:api_key|key)"\s*:\s*")((?:\\.|[^"\\])*)(")`)
 	formKeyPattern = regexp.MustCompile(`(?i)((?:^|[\s,;&?])(?:api_key|key)=)([^&\s"'#,]*)`)
-	bareKeyPattern = regexp.MustCompile(`(\?)([^=&\s"'#]+)(?:$|[\s"'#])`)
+	bareKeyPattern = regexp.MustCompile(`(\?)([^=&\s"'#]+)([&\s"'#]|$)`)
 )
 
 // RedactAPIKey masks API key values across query parameters, bare ?{api_key},
@@ -38,13 +38,7 @@ func RedactAPIKey(input, apiKey string) string {
 	}
 	out = jsonKeyPattern.ReplaceAllString(out, "${1}"+RedactedPlaceholder+"${3}")
 	out = formKeyPattern.ReplaceAllString(out, "${1}"+RedactedPlaceholder)
-	out = bareKeyPattern.ReplaceAllStringFunc(out, func(m string) string {
-		last := m[len(m)-1]
-		if last == ' ' || last == '\t' || last == '\n' || last == '\r' || last == '"' || last == '\'' || last == '#' {
-			return "?" + RedactedPlaceholder + string(last)
-		}
-		return "?" + RedactedPlaceholder
-	})
+	out = bareKeyPattern.ReplaceAllString(out, "${1}"+RedactedPlaceholder+"${3}")
 	return out
 }
 

@@ -59,6 +59,30 @@ describe("contract tests — all 21 operations and all 33 canonical fixtures", (
     expect(info3.storageLeft).toBeNull();
     expect(info3.isStorageUnlimited).toBe(true);
     expect(info3.premiumExpire).toBe("2027-12-31 23:59:59");
+
+    const emptyTypo = createMockFetch(() =>
+      jsonResponse(
+        JSON.stringify({
+          msg: "OK",
+          status: 200,
+          result: {
+            email: "fallback@test.com",
+            balance: "1.00000",
+            storage_used: 100,
+            storage_left: 200,
+            premim_expire: "",
+            premium_expire: "2029-05-01 00:00:00",
+          },
+        }),
+      ),
+    );
+    const emptyTypoClient = new DoodStreamClient({
+      apiKey: API_KEY,
+      fetch: emptyTypo.fetch,
+      retryPolicy: { maxRetries: 0 },
+    });
+    const info4 = await emptyTypoClient.account.getInfo();
+    expect(info4.premiumExpire).toBe("2029-05-01 00:00:00");
   });
 
   it("2. account.getStats parses happy array and empty-object quirk", async () => {
@@ -448,6 +472,33 @@ describe("contract tests — all 21 operations and all 33 canonical fixtures", (
     } catch (err) {
       expect(err).toBeInstanceOf(ApiError);
       expect((err as ApiError).status).toBe(500);
+    }
+
+    const invalidApiKeyMsg = createMockFetch(() =>
+      jsonResponse(JSON.stringify({ msg: "Invalid API key supplied" }), 200),
+    );
+    const invalidApiKeyClient = new DoodStreamClient({
+      apiKey: API_KEY,
+      fetch: invalidApiKeyMsg.fetch,
+      retryPolicy: { maxRetries: 0 },
+    });
+    await expect(invalidApiKeyClient.account.getInfo()).rejects.toBeInstanceOf(AuthenticationError);
+
+    const http429WithBody500 = createMockFetch(() =>
+      jsonResponse(JSON.stringify({ msg: "Slow down", status: 500 }), 429, { "Retry-After": "2" }),
+    );
+    const http429Client = new DoodStreamClient({
+      apiKey: API_KEY,
+      fetch: http429WithBody500.fetch,
+      retryPolicy: { maxRetries: 0 },
+    });
+    try {
+      await http429Client.account.getInfo();
+      expect.unreachable("should throw RateLimitError");
+    } catch (err) {
+      expect(err).toBeInstanceOf(RateLimitError);
+      expect((err as RateLimitError).status).toBe(429);
+      expect((err as RateLimitError).retryAfterMs).toBe(2000);
     }
 
     const htmlErr = createMockFetch(() =>

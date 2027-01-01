@@ -105,7 +105,7 @@ def _parse_nullable_str(value: Any) -> str | None:
 
 def _pick(obj: dict[str, Any], *keys: str) -> Any:
     for key in keys:
-        if key in obj and obj[key] is not None:
+        if key in obj and obj[key] is not None and obj[key] != "":
             return obj[key]
     return None
 

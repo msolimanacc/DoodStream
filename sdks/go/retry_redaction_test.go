@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -272,6 +274,7 @@ func TestAPIKeyRedaction(t *testing.T) {
 			{`{"key":"secret-123","ok":false}`, `{"key":"[REDACTED]","ok":false}`},
 			{`GET https://doodapi.co/api/account/info?key=secret-123&foo=bar`, `GET https://doodapi.co/api/account/info?key=[REDACTED]&foo=bar`},
 			{`POST https://cdn.example.com/upload/01?secret-123`, `POST https://cdn.example.com/upload/01?[REDACTED]`},
+			{`POST https://cdn.example/upload/01?otherSecret&foo=bar`, `POST https://cdn.example/upload/01?[REDACTED]&foo=bar`},
 			{`api_key=secret-123`, `api_key=[REDACTED]`},
 		}
 		for _, tc := range cases {
@@ -279,6 +282,14 @@ func TestAPIKeyRedaction(t *testing.T) {
 			if got != tc.want {
 				t.Errorf("RedactAPIKey(%q) = %q, want %q", tc.in, got, tc.want)
 			}
+		}
+
+		cfgWithBare := doodstream.Config{
+			APIKey:  testAPIKey,
+			BaseURL: "https://cdn.example/upload/01?otherSecret&foo=bar",
+		}
+		if strings.Contains(cfgWithBare.String(), "otherSecret") || !strings.Contains(cfgWithBare.String(), "?[REDACTED]&foo=bar") {
+			t.Errorf("Config.String() failed to redact bare query key with trailing &: %s", cfgWithBare.String())
 		}
 	})
 
@@ -337,4 +348,20 @@ func TestAPIKeyRedaction(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestParseRetryAfterOverflowBoundary(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	maxSecs := float64(math.MaxInt64) / float64(time.Second)
+	exactMax := strconv.FormatFloat(maxSecs, 'f', -1, 64)
+
+	if got := infrastructure.ParseRetryAfter(exactMax, now); got != nil {
+		t.Errorf("ParseRetryAfter(%q) = %v, want nil (overflow boundary)", exactMax, *got)
+	}
+	if got := infrastructure.ParseRetryAfter("1e12", now); got != nil {
+		t.Errorf("ParseRetryAfter(1e12) = %v, want nil", *got)
+	}
+	if got := infrastructure.ParseRetryAfter("2.5", now); got == nil || *got != 2500*time.Millisecond {
+		t.Errorf("ParseRetryAfter(2.5) = %v, want 2.5s", got)
+	}
 }

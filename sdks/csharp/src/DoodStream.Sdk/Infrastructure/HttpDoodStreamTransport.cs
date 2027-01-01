@@ -57,15 +57,27 @@ internal sealed class HttpDoodStreamTransport : IHttpTransport, IDisposable
         }
 
         var rawStream = filePart.OpenStream();
-        var streamToSend = filePart.IsReplayable ? rawStream : new NonClosingStream(rawStream);
-        var fileContent = new StreamContent(streamToSend);
-        if (!string.IsNullOrWhiteSpace(filePart.ContentType) &&
-            MediaTypeHeaderValue.TryParse(filePart.ContentType, out var mediaType))
+        try
         {
-            fileContent.Headers.ContentType = mediaType;
-        }
+            var streamToSend = filePart.IsReplayable ? rawStream : new NonClosingStream(rawStream);
+            var fileContent = new StreamContent(streamToSend);
+            if (!string.IsNullOrWhiteSpace(filePart.ContentType) &&
+                MediaTypeHeaderValue.TryParse(filePart.ContentType, out var mediaType))
+            {
+                fileContent.Headers.ContentType = mediaType;
+            }
 
-        form.Add(fileContent, "file", filePart.FileName);
+            form.Add(fileContent, "file", filePart.FileName);
+        }
+        catch
+        {
+            if (filePart.IsReplayable)
+            {
+                rawStream.Dispose();
+            }
+
+            throw;
+        }
 
         using var request = new HttpRequestMessage(HttpMethod.Post, uploadUrl)
         {

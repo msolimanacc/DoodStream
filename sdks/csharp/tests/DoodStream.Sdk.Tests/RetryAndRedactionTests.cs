@@ -34,6 +34,29 @@ public sealed class RetryAndRedactionTests
     }
 
     [Fact]
+    public async Task Http429WithBodyStatus500_StillThrowsRateLimitExceptionAndRetries()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var clock = new FakeClock();
+        var handler = new StubHttpMessageHandler(_ =>
+            StubHttpMessageHandler.Json(
+                """{"msg":"Slow down","status":500}""",
+                HttpStatusCode.TooManyRequests,
+                retryAfterDelta: TimeSpan.FromSeconds(1)));
+
+        var config = new DoodStreamConfig(SecretKey)
+        {
+            RetryPolicy = new RetryPolicy { MaxRetries = 1, BaseDelay = TimeSpan.FromMilliseconds(100), JitterFactor = 0 }
+        };
+        using var client = new DoodStreamClient(config, handler, clock);
+
+        var ex = await Assert.ThrowsAsync<RateLimitException>(() => client.Account.GetInfoAsync(ct));
+        Assert.Equal(429, ex.Status);
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal([TimeSpan.FromSeconds(1)], clock.Delays);
+    }
+
+    [Fact]
     public async Task ApiLevel429InsideHttp200_IsRetriedOnMutatingGet_AndHonorsHttpDateRetryAfter()
     {
         var ct = TestContext.Current.CancellationToken;

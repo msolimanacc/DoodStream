@@ -157,3 +157,68 @@ async def test_async_client_streaming_upload_file_and_retry(tmp_path: Path) -> N
         with pytest.raises(RateLimitError):
             await client.upload.upload_file(file_obj=io.BytesIO(b"async-video-payload"), filename="a.mp4")
         assert upload_calls == 1
+
+
+async def test_async_multipart_stream_reads_off_event_loop_and_escapes_backslash() -> None:
+    import asyncio
+    import threading
+
+    loop_thread_id = threading.get_ident()
+    read_thread_ids: list[int] = []
+    close_thread_ids: list[int] = []
+
+    class TrackingStream(io.RawIOBase):
+        def __init__(self, data: bytes) -> None:
+            self._data = data
+            self._pos = 0
+
+        def readable(self) -> bool:
+            return True
+
+        def read(self, size: int = -1) -> bytes:
+            read_thread_ids.append(threading.get_ident())
+            if self._pos >= len(self._data):
+                return b""
+            chunk = self._data[self._pos : self._pos + (size if size and size > 0 else len(self._data))]
+            self._pos += len(chunk)
+            return chunk
+
+        def close(self) -> None:
+            close_thread_ids.append(threading.get_ident())
+            super().close()
+
+    captured_body = b""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal captured_body
+        if request.url.path == "/api/upload/server":
+            return json_response("upload_server.json")
+        captured_body = request.read()
+        return json_response("upload_local_file.json")
+
+    async def noop_sleep(_: float) -> None:
+        await asyncio.sleep(0)
+
+    def open_stream() -> TrackingStream:
+        return TrackingStream(b"worker-thread-payload")
+
+    async with AsyncDoodStreamClient(
+        config=DoodStreamConfig(
+            api_key=TEST_API_KEY,
+            retry_policy=RetryPolicy(max_retries=0),
+        ),
+        transport=httpx.MockTransport(handler),
+        sleeper=noop_sleep,
+    ) as client:
+        uploaded = await client.upload.upload_file(
+            stream_factory=open_stream,
+            filename='dir\\clip"name.mp4',
+        )
+
+    assert len(uploaded) == 1
+    assert b"worker-thread-payload" in captured_body
+    assert b'filename="dir\\\\clip\\"name.mp4"' in captured_body
+    assert read_thread_ids
+    assert all(tid != loop_thread_id for tid in read_thread_ids)
+    assert close_thread_ids
+    assert all(tid != loop_thread_id for tid in close_thread_ids)

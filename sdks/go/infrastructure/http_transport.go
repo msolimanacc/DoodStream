@@ -34,7 +34,7 @@ func ParseRetryAfter(header string, now time.Time) *time.Duration {
 			return &zero
 		}
 		maxSecs := float64(math.MaxInt64) / float64(time.Second)
-		if secs > maxSecs {
+		if secs >= maxSecs {
 			return nil
 		}
 		d := time.Duration(secs * float64(time.Second))
