@@ -619,7 +619,45 @@ final class DoodStreamJson
         return false;
     }
 
+    /**
+     * Parses Retry-After header (numeric seconds or HTTP-date) into delay milliseconds
+     * capped at $maxDelayMs, guarding against NaN, Inf, -Inf, negative, and overflow.
+     */
+    public static function parseRetryAfterMs(?string $header, int $maxDelayMs): ?int
+    {
+        $seconds = self::parseRetryAfterDiffSeconds($header);
+        if ($seconds === null) {
+            return null;
+        }
+        if ($seconds <= 0.0) {
+            return 0;
+        }
+        $maxSeconds = $maxDelayMs / 1000.0;
+        if ($seconds >= $maxSeconds) {
+            return $maxDelayMs;
+        }
+        return (int) ceil($seconds * 1000.0);
+    }
+
     private static function parseRetryAfterSecondsHeader(?string $header): ?int
+    {
+        $seconds = self::parseRetryAfterDiffSeconds($header);
+        if ($seconds === null) {
+            return null;
+        }
+        if ($seconds <= 0.0) {
+            return 0;
+        }
+        $ceiled = ceil($seconds);
+        // On 64-bit PHP, (float) PHP_INT_MAX rounds up to 2^63 (9223372036854775808.0).
+        // Reject >= (float) PHP_INT_MAX so casting to int cannot overflow to PHP_INT_MIN.
+        if (!is_finite($ceiled) || $ceiled >= (float) PHP_INT_MAX) {
+            return null;
+        }
+        return (int) $ceiled;
+    }
+
+    private static function parseRetryAfterDiffSeconds(?string $header): ?float
     {
         if ($header === null) {
             return null;
@@ -628,14 +666,34 @@ final class DoodStreamJson
         if ($trimmed === '') {
             return null;
         }
+
         if (is_numeric($trimmed)) {
-            $val = (float) $trimmed;
-            if (!is_finite($val) || $val < 0.0 || $val > (float) PHP_INT_MAX) {
+            $seconds = (float) $trimmed;
+            if (!is_finite($seconds) || $seconds < 0.0) {
                 return null;
             }
-            return (int) ceil($val);
+            return $seconds;
         }
-        return null;
+
+        // Reject literal NaN / Inf / -Inf / Infinity strings explicitly.
+        $lower = strtolower($trimmed);
+        if (in_array($lower, ['nan', 'inf', '-inf', '+inf', 'infinity', '-infinity', '+infinity'], true)) {
+            return null;
+        }
+
+        // Try RFC 7231 / HTTP-date formats.
+        $parsed = \DateTimeImmutable::createFromFormat(\DateTimeInterface::RFC7231, $trimmed);
+        if ($parsed !== false) {
+            $diff = (float) ($parsed->getTimestamp() - time());
+            return is_finite($diff) ? max(0.0, $diff) : null;
+        }
+
+        $timestamp = strtotime($trimmed);
+        if ($timestamp === false) {
+            return null;
+        }
+        $diff = (float) ($timestamp - time());
+        return is_finite($diff) ? max(0.0, $diff) : null;
     }
 
     private static function requireObjectResult(\stdClass $env, HttpResponse $response, string $apiKey, int $maxSnippet, string $op): \stdClass

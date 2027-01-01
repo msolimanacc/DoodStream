@@ -17,9 +17,20 @@ final class FileService
 {
     public function __construct(
         private readonly HttpTransportInterface $transport,
+        #[\SensitiveParameter]
         private readonly string $apiKey,
         private readonly int $maxErrorSnippetLength = 256,
     ) {}
+
+    /** @return array<string, mixed> */
+    public function __debugInfo(): array
+    {
+        return [
+            'transport' => $this->transport,
+            'apiKey' => '[REDACTED]',
+            'maxErrorSnippetLength' => $this->maxErrorSnippetLength,
+        ];
+    }
 
     public function list(?ListFilesOptions $options = null): FileListPage
     {

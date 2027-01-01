@@ -9,6 +9,7 @@ use DoodStream\Sdk\Domain\HttpTransportInterface;
 use DoodStream\Sdk\Domain\UploadedFile;
 use DoodStream\Sdk\Domain\ValidationException;
 use DoodStream\Sdk\Infrastructure\DoodStreamJson;
+use DoodStream\Sdk\Infrastructure\NonClosingStream;
 use GuzzleHttp\Psr7\Utils;
 use Psr\Http\Message\StreamInterface;
 
@@ -16,9 +17,20 @@ final class UploadService
 {
     public function __construct(
         private readonly HttpTransportInterface $transport,
+        #[\SensitiveParameter]
         private readonly string $apiKey,
         private readonly int $maxErrorSnippetLength = 256,
     ) {}
+
+    /** @return array<string, mixed> */
+    public function __debugInfo(): array
+    {
+        return [
+            'transport' => $this->transport,
+            'apiKey' => '[REDACTED]',
+            'maxErrorSnippetLength' => $this->maxErrorSnippetLength,
+        ];
+    }
 
     public function getServer(): string
     {
@@ -56,16 +68,19 @@ final class UploadService
         $fileStream = null;
         $replayable = false;
         $streamFactory = null;
+        $wrappedToDetach = null;
 
         if ($source instanceof StreamInterface) {
-            $fileStream = $source;
             if ($source->isSeekable()) {
                 $startPosition = $source->tell();
+                $fileStream = new NonClosingStream($source);
                 $replayable = true;
                 $streamFactory = static function () use ($source, $startPosition): StreamInterface {
                     $source->seek($startPosition);
-                    return $source;
+                    return new NonClosingStream($source);
                 };
+            } else {
+                $fileStream = $source;
             }
         } elseif (is_resource($source)) {
             if (get_resource_type($source) !== 'stream') {
@@ -74,14 +89,17 @@ final class UploadService
             $meta = stream_get_meta_data($source);
             $isSeekable = $meta['seekable'];
             $wrapped = Utils::streamFor($source);
-            $fileStream = $wrapped;
             if ($isSeekable) {
                 $startPosition = $wrapped->tell();
+                $wrappedToDetach = $wrapped;
+                $fileStream = new NonClosingStream($wrapped);
                 $replayable = true;
                 $streamFactory = static function () use ($wrapped, $startPosition): StreamInterface {
                     $wrapped->seek($startPosition);
-                    return $wrapped;
+                    return new NonClosingStream($wrapped);
                 };
+            } else {
+                $fileStream = $wrapped;
             }
         } elseif (is_callable($source)) {
             $replayable = true;
@@ -99,16 +117,20 @@ final class UploadService
             throw new ValidationException('source', 'Upload source must be a StreamInterface, stream resource, or callable factory.');
         }
 
-        $response = $this->transport->postMultipart(
-            url: $cleanUrl,
-            fields: $fields,
-            fileFieldName: 'file',
-            fileStream: $fileStream,
-            filename: $cleanFilename,
-            contentType: $contentType,
-            replayable: $replayable,
-            streamFactory: $streamFactory,
-        );
+        try {
+            $response = $this->transport->postMultipart(
+                url: $cleanUrl,
+                fields: $fields,
+                fileFieldName: 'file',
+                fileStream: $fileStream,
+                filename: $cleanFilename,
+                contentType: $contentType,
+                replayable: $replayable,
+                streamFactory: $streamFactory,
+            );
+        } finally {
+            $wrappedToDetach?->detach();
+        }
 
         return DoodStreamJson::parseUploadedFile($response, $this->apiKey, $this->maxErrorSnippetLength);
     }
@@ -130,7 +152,8 @@ final class UploadService
 
     /**
      * Streams a file from disk by path, opening a fresh handle on each 429 retry attempt
-     * (reusing the same uploadServerUrl) and closing all opened handles on completion or error.
+     * (reusing the same uploadServerUrl), closing the previous handle before retrying, and
+     * closing any remaining handle on completion or error.
      */
     public function uploadFileFromPath(
         string $path,
@@ -146,17 +169,21 @@ final class UploadService
         $resolvedFilename = $filename !== null ? Validation::requireNonEmpty($filename, 'filename') : basename($cleanPath);
         $uploadServerUrl = $this->getServer();
 
-        /** @var list<resource> $openedHandles */
-        $openedHandles = [];
+        /** @var resource|null $currentHandle */
+        $currentHandle = null;
         try {
             return $this->uploadLocalFile(
                 uploadServerUrl: $uploadServerUrl,
-                source: static function () use ($cleanPath, &$openedHandles) {
+                source: static function () use ($cleanPath, &$currentHandle) {
+                    if (is_resource($currentHandle)) {
+                        fclose($currentHandle);
+                    }
                     $handle = fopen($cleanPath, 'rb');
                     if ($handle === false) {
+                        $currentHandle = null;
                         throw new ValidationException('path', "Unable to open file for reading: {$cleanPath}");
                     }
-                    $openedHandles[] = $handle;
+                    $currentHandle = $handle;
                     return $handle;
                 },
                 filename: $resolvedFilename,
@@ -164,10 +191,8 @@ final class UploadService
                 contentType: $contentType,
             );
         } finally {
-            foreach ($openedHandles as $handle) {
-                if (is_resource($handle)) {
-                    fclose($handle);
-                }
+            if (is_resource($currentHandle)) {
+                fclose($currentHandle);
             }
         }
     }

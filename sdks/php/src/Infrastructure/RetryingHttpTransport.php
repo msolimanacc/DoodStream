@@ -24,10 +24,24 @@ final class RetryingHttpTransport implements HttpTransportInterface
         private readonly RetryPolicy $policy,
         private readonly SleeperInterface $sleeper,
         private readonly ?RateLimiterInterface $rateLimiter,
+        #[\SensitiveParameter]
         private readonly string $apiKey,
         ?callable $jitterRandom = null,
     ) {
         $this->jitterRandom = $jitterRandom;
+    }
+
+    /** @return array<string, mixed> */
+    public function __debugInfo(): array
+    {
+        return [
+            'inner' => $this->inner,
+            'policy' => $this->policy,
+            'sleeper' => $this->sleeper,
+            'rateLimiter' => $this->rateLimiter,
+            'apiKey' => '[REDACTED]',
+            'jitterRandom' => $this->jitterRandom !== null ? '[callable]' : null,
+        ];
     }
 
     /**
@@ -113,7 +127,7 @@ final class RetryingHttpTransport implements HttpTransportInterface
     private function computeDelayMs(int $attempt, ?string $retryAfterHeader): int
     {
         $maxDelayMs = $this->policy->maxDelayMs;
-        $retryAfterMs = $this->parseRetryAfterMs($retryAfterHeader, $maxDelayMs);
+        $retryAfterMs = DoodStreamJson::parseRetryAfterMs($retryAfterHeader, $maxDelayMs);
         if ($retryAfterMs !== null) {
             return $retryAfterMs;
         }
@@ -134,59 +148,5 @@ final class RetryingHttpTransport implements HttpTransportInterface
         }
 
         return (int) round($capped);
-    }
-
-    /**
-     * Parses Retry-After header (numeric seconds or HTTP-date) with strict
-     * NaN, Inf, -Inf, negative, and overflow guards.
-     */
-    private function parseRetryAfterMs(?string $header, int $maxDelayMs): ?int
-    {
-        if ($header === null) {
-            return null;
-        }
-        $trimmed = trim($header);
-        if ($trimmed === '') {
-            return null;
-        }
-
-        $maxSeconds = $maxDelayMs / 1000.0;
-
-        if (is_numeric($trimmed)) {
-            $seconds = (float) $trimmed;
-            if (!is_finite($seconds) || $seconds < 0.0) {
-                return null;
-            }
-            if ($seconds >= $maxSeconds) {
-                return $maxDelayMs;
-            }
-            return (int) ceil($seconds * 1000.0);
-        }
-
-        // Reject literal NaN / Inf / -Inf / Infinity strings explicitly.
-        $lower = strtolower($trimmed);
-        if (in_array($lower, ['nan', 'inf', '-inf', '+inf', 'infinity', '-infinity', '+infinity'], true)) {
-            return null;
-        }
-
-        // Try RFC 7231 / HTTP-date formats.
-        $parsed = \DateTimeImmutable::createFromFormat(\DateTimeInterface::RFC7231, $trimmed);
-        if ($parsed === false) {
-            $timestamp = strtotime($trimmed);
-            if ($timestamp === false) {
-                return null;
-            }
-            $diffSeconds = (float) ($timestamp - time());
-        } else {
-            $diffSeconds = (float) ($parsed->getTimestamp() - time());
-        }
-
-        if (!is_finite($diffSeconds) || $diffSeconds <= 0.0) {
-            return 0;
-        }
-        if ($diffSeconds >= $maxSeconds) {
-            return $maxDelayMs;
-        }
-        return (int) ceil($diffSeconds * 1000.0);
     }
 }

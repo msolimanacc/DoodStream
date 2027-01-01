@@ -374,4 +374,130 @@ final class RetryAndRedactionTest extends TestCase
             self::assertStringNotContainsString($key, print_r($e, true));
         }
     }
+
+    #[Test]
+    #[DataProvider('retryAfterHeaderExceptionProvider')]
+    public function guardsRateLimitExceptionRetryAfterSecondsAgainstOverflow(string $headerValue, ?int $expectedSeconds): void
+    {
+        $config = new DoodStreamConfig(apiKey: self::API_KEY, retryPolicy: RetryPolicy::noRetry());
+        $psrClient = new class ($headerValue) implements ClientInterface {
+            public function __construct(private readonly string $headerValue) {}
+
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                return new Response(
+                    429,
+                    ['Retry-After' => $this->headerValue],
+                    '{"msg":"Too Many Requests","status":"429"}',
+                );
+            }
+        };
+        $client = new DoodStreamClient(config: $config, httpClient: $psrClient);
+
+        try {
+            $client->account()->getInfo();
+            self::fail('Expected RateLimitException');
+        } catch (RateLimitException $e) {
+            self::assertSame($expectedSeconds, $e->retryAfterSeconds);
+        }
+    }
+
+    /** @return iterable<string, array{0: string, 1: int|null}> */
+    public static function retryAfterHeaderExceptionProvider(): iterable
+    {
+        yield 'PHP_INT_MAX overflows float and returns null' => ['9223372036854775807', null];
+        yield 'PHP_INT_MAX + 1 returns null' => ['9223372036854775808', null];
+        yield 'huge float returns null' => ['1e308', null];
+        yield 'NaN returns null' => ['NaN', null];
+        yield 'Inf returns null' => ['Inf', null];
+        yield '-Inf returns null' => ['-Inf', null];
+        yield 'negative returns null' => ['-3', null];
+        yield 'valid seconds' => ['7', 7];
+        yield 'past HTTP-date returns 0' => ['Wed, 21 Oct 2015 07:28:00 GMT', 0];
+    }
+
+    #[Test]
+    public function parsesFutureHttpDateRetryAfterOnRateLimitException(): void
+    {
+        $futureDate = gmdate('D, d M Y H:i:s', time() + 120) . ' GMT';
+        $config = new DoodStreamConfig(apiKey: self::API_KEY, retryPolicy: RetryPolicy::noRetry());
+        $psrClient = new class ($futureDate) implements ClientInterface {
+            public function __construct(private readonly string $futureDate) {}
+
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                return new Response(
+                    429,
+                    ['Retry-After' => $this->futureDate],
+                    '{"msg":"Too Many Requests","status":"429"}',
+                );
+            }
+        };
+        $client = new DoodStreamClient(config: $config, httpClient: $psrClient);
+
+        try {
+            $client->account()->getInfo();
+            self::fail('Expected RateLimitException');
+        } catch (RateLimitException $e) {
+            self::assertNotNull($e->retryAfterSeconds);
+            self::assertGreaterThan(100, $e->retryAfterSeconds);
+            self::assertLessThanOrEqual(125, $e->retryAfterSeconds);
+        }
+    }
+
+    #[Test]
+    public function redactsApiKeyInServicesAndRetryingTransportDebugInfoAndMarksSensitiveParameter(): void
+    {
+        $key = self::API_KEY;
+        $config = new DoodStreamConfig(apiKey: $key, retryPolicy: RetryPolicy::noRetry());
+        $client = new DoodStreamClient(config: $config);
+
+        $services = [
+            $client->account(),
+            $client->upload(),
+            $client->remoteUpload(),
+            $client->folders(),
+            $client->files(),
+        ];
+
+        $sleeper = new class implements SleeperInterface {
+            public function sleepMs(int $milliseconds): void {}
+        };
+        $retrying = new RetryingHttpTransport(
+            new Psr18HttpTransport($config),
+            $config->retryPolicy,
+            $sleeper,
+            null,
+            $key,
+        );
+
+        foreach ([...$services, $retrying] as $instance) {
+            $debug = $instance->__debugInfo();
+            self::assertSame('[REDACTED]', $debug['apiKey'], $instance::class . ' must redact apiKey in __debugInfo()');
+            self::assertStringNotContainsString($key, print_r($instance, true), $instance::class . ' must not leak apiKey in print_r()');
+
+            ob_start();
+            var_dump($instance);
+            $dumped = (string) ob_get_clean();
+            self::assertStringNotContainsString($key, $dumped, $instance::class . ' must not leak apiKey in var_dump()');
+
+            $ctor = new \ReflectionMethod($instance, '__construct');
+            $found = false;
+            foreach ($ctor->getParameters() as $param) {
+                if ($param->getName() === 'apiKey') {
+                    self::assertNotEmpty(
+                        $param->getAttributes(\SensitiveParameter::class),
+                        $instance::class . '::__construct($apiKey) must carry #[\SensitiveParameter]',
+                    );
+                    $found = true;
+                }
+            }
+            self::assertTrue($found, $instance::class . ' constructor must declare $apiKey');
+        }
+
+        $configCtor = new \ReflectionMethod(DoodStreamConfig::class, '__construct');
+        $configKeyParam = $configCtor->getParameters()[0];
+        self::assertSame('apiKey', $configKeyParam->getName());
+        self::assertNotEmpty($configKeyParam->getAttributes(\SensitiveParameter::class));
+    }
 }

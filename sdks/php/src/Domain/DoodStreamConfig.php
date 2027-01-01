@@ -22,6 +22,7 @@ final class DoodStreamConfig implements \Stringable
     public readonly int $maxErrorSnippetLength;
 
     public function __construct(
+        #[\SensitiveParameter]
         string $apiKey,
         string $baseUrl = self::DEFAULT_BASE_URL,
         string $embedBaseUrl = self::DEFAULT_EMBED_BASE_URL,

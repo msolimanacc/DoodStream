@@ -264,4 +264,97 @@ final class UploadStreamingTest extends TestCase
         self::assertFalse($uploadClient->getConfig('allow_redirects'));
         self::assertFalse($uploadClient->getConfig('http_errors'));
     }
+
+    #[Test]
+    public function seekableStreamSurvivesRequestBodyCloseOn429Retry(): void
+    {
+        $calls = 0;
+        $bodies = [];
+        $psrClient = new class ($calls, $bodies) implements ClientInterface {
+            /** @param list<string> $bodies */
+            public function __construct(private int &$calls, private array &$bodies) {}
+
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                $this->calls++;
+                $this->bodies[] = $request->getBody()->getContents();
+                if ($this->calls === 1) {
+                    // Simulate PSR-18 client closing the request body (AppendStream::close()) after 429.
+                    $request->getBody()->close();
+                    return new Response(429, [], '{"msg":"Too Many Requests","status":"429"}');
+                }
+                return new Response(200, [], UploadStreamingTest::UPLOAD_OK);
+            }
+        };
+
+        $sleeper = new class implements SleeperInterface {
+            public function sleepMs(int $milliseconds): void {}
+        };
+
+        $config = new DoodStreamConfig(
+            apiKey: self::API_KEY,
+            retryPolicy: new RetryPolicy(maxRetries: 2, baseDelayMs: 1, maxDelayMs: 10, jitterFactor: 0.0),
+        );
+        $client = new DoodStreamClient(config: $config, httpClient: $psrClient, sleeper: $sleeper);
+
+        $stream = Utils::streamFor('retryable-stream-payload');
+        $uploaded = $client->upload()->uploadLocalFile('https://cdn.example/upload/01', $stream, 'retry.mp4');
+
+        self::assertSame('xxx', $uploaded->fileCode);
+        self::assertSame(2, $calls);
+        self::assertStringContainsString('retryable-stream-payload', $bodies[0]);
+        self::assertStringContainsString('retryable-stream-payload', $bodies[1]);
+        self::assertTrue($stream->isSeekable());
+        $stream->close();
+    }
+
+    #[Test]
+    public function seekableResourceSurvivesRequestBodyCloseOn429Retry(): void
+    {
+        $calls = 0;
+        $bodies = [];
+        $psrClient = new class ($calls, $bodies) implements ClientInterface {
+            /** @param list<string> $bodies */
+            public function __construct(private int &$calls, private array &$bodies) {}
+
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                $this->calls++;
+                $this->bodies[] = $request->getBody()->getContents();
+                if ($this->calls === 1) {
+                    $request->getBody()->close();
+                    return new Response(429, [], '{"msg":"Too Many Requests","status":"429"}');
+                }
+                return new Response(200, [], UploadStreamingTest::UPLOAD_OK);
+            }
+        };
+
+        $sleeper = new class implements SleeperInterface {
+            public function sleepMs(int $milliseconds): void {}
+        };
+
+        $config = new DoodStreamConfig(
+            apiKey: self::API_KEY,
+            retryPolicy: new RetryPolicy(maxRetries: 2, baseDelayMs: 1, maxDelayMs: 10, jitterFactor: 0.0),
+        );
+        $client = new DoodStreamClient(config: $config, httpClient: $psrClient, sleeper: $sleeper);
+
+        $resource = fopen('php://temp', 'r+b');
+        self::assertIsResource($resource);
+        fwrite($resource, 'retryable-resource-payload');
+        rewind($resource);
+
+        try {
+            $uploaded = $client->upload()->uploadLocalFile('https://cdn.example/upload/01', $resource, 'res.mp4');
+            self::assertSame('xxx', $uploaded->fileCode);
+            self::assertSame(2, $calls);
+            self::assertStringContainsString('retryable-resource-payload', $bodies[0]);
+            self::assertStringContainsString('retryable-resource-payload', $bodies[1]);
+            self::assertTrue(is_resource($resource), 'Caller resource must remain open after attempt-0 close()');
+        } finally {
+            if (is_resource($resource)) {
+                fclose($resource);
+            }
+        }
+    }
 }
