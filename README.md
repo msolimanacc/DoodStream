@@ -18,14 +18,14 @@ Unified, Clean Architecture DoodStream SDK monorepo backed by a canonical OpenAP
 |---|---|---|
 | **Milestone 1** | OpenAPI 3.1.0 spec (`spec/openapi.yaml`), 33 shared contract fixtures (32 JSON + 1 HTML error sample) (`spec/fixtures/`), starter cURL snippets (`spec/snippets/`), long-tail codegen (`spec/codegen/`), Scalar UI (`docs/api/`), CI workflows, and root hub `README.md` | **Complete** |
 | **Milestone 2** | Tier-1 Backend SDKs ([`sdks/csharp/`](sdks/csharp/), [`sdks/typescript/`](sdks/typescript/), [`sdks/python/`](sdks/python/), [`sdks/go/`](sdks/go/)), 84 SDK OpenAPI snippets, LTS CI matrix (`.github/workflows/ci-sdks.yml`), and legacy root v1 C# removal (preserved in git history) | **Complete** |
-| **Milestone 3** | Extended Backend SDKs (`sdks/java/`, `sdks/php/`, `sdks/rust/`, `sdks/ruby/`, `sdks/elixir/`) | Planned |
+| **Milestone 3** | Extended Backend SDKs ([`sdks/java/`](sdks/java/), [`sdks/php/`](sdks/php/), [`sdks/rust/`](sdks/rust/), [`sdks/ruby/`](sdks/ruby/), [`sdks/elixir/`](sdks/elixir/)), 189 SDK snippets / 210 total with cURL, and extended LTS CI matrix (`.github/workflows/ci-sdks.yml`) | **Complete** |
 | **Milestone 4** | Native Mobile & Cross-Platform SDKs (`sdks/kotlin/`, `sdks/swift/`, `sdks/dart/`) | Planned |
 
 ---
 
 ## SDK Support Matrix (12 First-Class SDKs)
 
-All targets are pinned to verified **January 2027 LTS / latest stable** runtimes and dependencies. Tier-1 backend SDKs are live under `sdks/` (Milestone 2 Complete); planned SDK directories for Milestones 3–4 remain in backticks until implemented.
+All targets are pinned to verified **January 2027 LTS / latest stable** runtimes and dependencies. All 9 backend SDKs are live under `sdks/` (Milestones 2–3 Complete); planned mobile SDK directories for Milestone 4 remain in backticks until implemented.
 
 ### Backend SDKs (9)
 
@@ -35,11 +35,11 @@ All targets are pinned to verified **January 2027 LTS / latest stable** runtimes
 | **C# / .NET**<br>[`sdks/csharp/`](sdks/csharp/) | `DoodStream.Sdk` (NuGet) | **`net10.0` LTS** (`10.0.16`, C# 14); **`net11.0` STS** (`11.0.1`, C# 15) | `Microsoft.Extensions.Http 10.0.16`, `System.Text.Json`, `xunit.v3 4.0.4` | Milestone 2 *(Complete)* |
 | **Python**<br>[`sdks/python/`](sdks/python/) | `doodstream-sdk` (PyPI) | `>=3.12` → **Python 3.14 (`3.14.11`) / 3.15 (`3.15.3`)** | `httpx 0.29.0`, `pydantic 2.14.4`, `pytest 9.2.0` | Milestone 2 *(Complete)* |
 | **Go**<br>[`sdks/go/`](sdks/go/) | `github.com/msolimanacc/DoodStream/sdks/go` | **`go 1.26`** → **Go `1.27.5`** (`v1.0.0`) | Stdlib `net/http`, `encoding/json`, `io.Pipe` + `mime/multipart` | Milestone 2 *(Complete)* |
-| **Java**<br>`sdks/java/` | `io.github.msolimanacc:doodstream-sdk` | **Java 21 LTS** → **Java 25 LTS (`25.0.5.1`)** | `java.net.http.HttpClient`, Jackson 3 LTS (`3.1.10`), JUnit 6 (`6.1.3`) | Milestone 3 *(Planned)* |
-| **PHP**<br>`sdks/php/` | `msolimanacc/doodstream-sdk` (Packagist) | `>=8.4` → **PHP 8.5 (`8.5.14`) / 8.6 (`8.6.1`)** | PSR-18 + `guzzlehttp/guzzle 8.9.1`, `phpunit/phpunit 13.5.7` | Milestone 3 *(Planned)* |
-| **Rust**<br>`sdks/rust/` | `doodstream-sdk` (crates.io) | MSRV **`1.85.0` (`edition = "2024"`)** → **`1.101.0`** | `reqwest 0.13.6`, `tokio 1.53.5` LTS, `serde 1.0.230`, `wiremock 0.6.5` | Milestone 3 *(Planned)* |
-| **Ruby**<br>`sdks/ruby/` | `doodstream-sdk` (RubyGems) | `>=3.4` → **Ruby 4.0 (`4.0.10`) / 4.1 (`4.1.0`)** | `faraday 2.17.0` + `faraday-multipart`, `rspec 3.13.2` + `webmock 6.0.0` | Milestone 3 *(Planned)* |
-| **Elixir**<br>`sdks/elixir/` | `doodstream_sdk` (Hex) | `~> 1.18` + OTP `27` → **Elixir `1.20.5` + OTP `28 / 29`** | `req 0.7.5`, built-in `JSON`, `ExUnit` + `Req.Test` (`plug 1.21.0`) | Milestone 3 *(Planned)* |
+| **Java**<br>[`sdks/java/`](sdks/java/) | `io.github.msolimanacc:doodstream-sdk` | **Java 21 LTS** → **Java 25 LTS (`25.0.5.1`)** | `java.net.http.HttpClient`, Jackson 3 LTS (`3.1.10`), JUnit 6 (`6.1.3`) | Milestone 3 *(Complete)* |
+| **PHP**<br>[`sdks/php/`](sdks/php/) | `msolimanacc/doodstream-sdk` (Packagist) | `>=8.4` → **PHP 8.5 (`8.5.14`) / 8.6 (`8.6.1`)** | PSR-18 + `guzzlehttp/guzzle 8.9.1`, `phpunit/phpunit 13.5.7` | Milestone 3 *(Complete)* |
+| **Rust**<br>[`sdks/rust/`](sdks/rust/) | `doodstream-sdk` (crates.io) | MSRV **`1.85.0` (`edition = "2024"`)** → **`1.101.0`** | `reqwest 0.13.6`, `tokio 1.53.5` LTS, `serde 1.0.230`, `wiremock 0.6.5` | Milestone 3 *(Complete)* |
+| **Ruby**<br>[`sdks/ruby/`](sdks/ruby/) | `doodstream-sdk` (RubyGems) | `>=3.4` → **Ruby 4.0 (`4.0.10`) / 4.1 (`4.1.0`)** | `faraday 2.17.0` + `faraday-multipart`, `rspec 3.13.2` + `webmock 6.0.0` | Milestone 3 *(Complete)* |
+| **Elixir**<br>[`sdks/elixir/`](sdks/elixir/) | `doodstream_sdk` (Hex) | `~> 1.18` + OTP `27` → **Elixir `1.20.5` + OTP `28 / 29`** | `req 0.7.5`, built-in `JSON`, `ExUnit` + `Req.Test` (`plug 1.21.0`) | Milestone 3 *(Complete)* |
 
 ### Native Mobile & Cross-Platform SDKs (3 + React Native / Expo)
 

@@ -103,3 +103,83 @@ class WorkflowsTest(unittest.TestCase):
         go_runs = "\n".join(s.get("run", "") for s in go["steps"])
         self.assertIn("go vet ./...", go_runs)
         self.assertIn("go test -race -v ./...", go_runs)
+
+    def test_ci_sdks_workflow_covers_extended_backend_lts_matrix(self):
+        wf_path = WF_DIR / "ci-sdks.yml"
+        self.assertTrue(wf_path.is_file(), f"Missing workflow: {wf_path}")
+        raw = wf_path.read_text(encoding="utf-8")
+        self.assertIn('\n"on":\n', raw)
+        wf = load_yaml(wf_path)
+        self.assertEqual(wf["name"], "SDK CI")
+        self.assertEqual(wf["permissions"], {"contents": "read"})
+        jobs = wf["jobs"]
+
+        for job_name in ("csharp", "typescript", "python", "go", "java", "php", "rust", "ruby", "elixir"):
+            self.assertIn(job_name, jobs, f"Missing CI job: {job_name}")
+
+        java = jobs["java"]
+        self.assertEqual([str(v) for v in java["strategy"]["matrix"]["java-version"]], ["21", "25"])
+        self.assertFalse(java["strategy"]["fail-fast"])
+        setup_java = next(s for s in java["steps"] if s.get("uses", "").startswith("actions/setup-java@"))
+        self.assertEqual(setup_java["uses"], "actions/setup-java@v4")
+        self.assertEqual(setup_java["with"]["distribution"], "temurin")
+        self.assertEqual(setup_java["with"]["cache"], "maven")
+        self.assertEqual(setup_java["with"]["cache-dependency-path"], "sdks/java/pom.xml")
+        java_runs = "\n".join(s.get("run", "") for s in java["steps"])
+        self.assertIn("mvn -f sdks/java/pom.xml -B test", java_runs)
+
+        php = jobs["php"]
+        self.assertEqual([str(v) for v in php["strategy"]["matrix"]["php-version"]], ["8.4", "8.5", "8.6"])
+        self.assertFalse(php["strategy"]["fail-fast"])
+        setup_php = next(s for s in php["steps"] if s.get("uses", "").startswith("shivammathur/setup-php@"))
+        self.assertEqual(setup_php["uses"], "shivammathur/setup-php@v2")
+        php_runs = "\n".join(s.get("run", "") for s in php["steps"])
+        self.assertIn(
+            "composer --working-dir=sdks/php install --no-interaction --prefer-dist && composer --working-dir=sdks/php test",
+            php_runs,
+        )
+
+        rust = jobs["rust"]
+        self.assertEqual([str(v) for v in rust["strategy"]["matrix"]["rust-version"]], ["1.85.0", "stable"])
+        self.assertFalse(rust["strategy"]["fail-fast"])
+        setup_rust = next(s for s in rust["steps"] if s.get("uses", "").startswith("dtolnay/rust-toolchain@"))
+        self.assertEqual(setup_rust["uses"], "dtolnay/rust-toolchain@master")
+        self.assertEqual(setup_rust["with"]["toolchain"], "${{ matrix.rust-version }}")
+        self.assertEqual(setup_rust["with"]["components"], "clippy")
+        rust_runs = "\n".join(s.get("run", "") for s in rust["steps"])
+        self.assertIn(
+            "cargo clippy --manifest-path sdks/rust/Cargo.toml --all-targets -- -D warnings && cargo test --manifest-path sdks/rust/Cargo.toml",
+            rust_runs,
+        )
+
+        ruby = jobs["ruby"]
+        self.assertEqual([str(v) for v in ruby["strategy"]["matrix"]["ruby-version"]], ["3.4", "4.0", "4.1"])
+        self.assertFalse(ruby["strategy"]["fail-fast"])
+        self.assertEqual(ruby["defaults"]["run"]["working-directory"], "sdks/ruby")
+        setup_ruby = next(s for s in ruby["steps"] if s.get("uses", "").startswith("ruby/setup-ruby@"))
+        self.assertEqual(setup_ruby["uses"], "ruby/setup-ruby@v1")
+        self.assertEqual(setup_ruby["with"]["working-directory"], "sdks/ruby")
+        self.assertIs(setup_ruby["with"]["bundler-cache"], False)
+        ruby_runs = "\n".join(s.get("run", "") for s in ruby["steps"])
+        self.assertIn("bundle install && bundle exec rspec", ruby_runs)
+
+        elixir = jobs["elixir"]
+        self.assertEqual(
+            [
+                {"elixir": str(entry["elixir"]), "otp": str(entry["otp"])}
+                for entry in elixir["strategy"]["matrix"]["include"]
+            ],
+            [
+                {"elixir": "1.18", "otp": "27"},
+                {"elixir": "1.20", "otp": "28"},
+                {"elixir": "1.20", "otp": "29"},
+            ],
+        )
+        self.assertFalse(elixir["strategy"]["fail-fast"])
+        self.assertEqual(elixir["defaults"]["run"]["working-directory"], "sdks/elixir")
+        setup_beam = next(s for s in elixir["steps"] if s.get("uses", "").startswith("erlef/setup-beam@"))
+        self.assertEqual(setup_beam["uses"], "erlef/setup-beam@v1")
+        self.assertEqual(setup_beam["with"]["otp-version"], "${{ matrix.otp }}")
+        self.assertEqual(setup_beam["with"]["elixir-version"], "${{ matrix.elixir }}")
+        elixir_runs = "\n".join(s.get("run", "") for s in elixir["steps"])
+        self.assertIn("mix local.hex --force && mix local.rebar --force && mix deps.get && mix test", elixir_runs)
