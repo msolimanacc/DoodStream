@@ -47,11 +47,8 @@ public final class DoodStreamJson {
         if (response.statusCode() == 429) {
             return true;
         }
-        if (response.statusCode() >= 200 && response.statusCode() < 300) {
-            Integer envStatus = tryReadEnvelopeStatus(response.body());
-            return envStatus != null && envStatus == 429;
-        }
-        return false;
+        Integer envStatus = tryReadEnvelopeStatus(response.body());
+        return envStatus != null && envStatus == 429;
     }
 
     public static ParsedEnvelope parseEnvelope(HttpResponse response, String apiKey) {
@@ -99,10 +96,11 @@ public final class DoodStreamJson {
             throw new ApiException(errMsg, effectiveStatus, apiMsg, serverTime, snippet, apiKey);
         }
 
-        if (response.statusCode() >= 400) {
+        int httpStatus = response.statusCode();
+        if (httpStatus >= 300 || (httpStatus > 0 && httpStatus < 200)) {
             int effectiveStatus = switch (envStatus) {
                 case 401, 403, 404, 429 -> envStatus;
-                default -> response.statusCode();
+                default -> httpStatus;
             };
             throw mapEnvelopeError(effectiveStatus, apiMsg, serverTime, snippet, apiKey, response.retryAfter());
         }

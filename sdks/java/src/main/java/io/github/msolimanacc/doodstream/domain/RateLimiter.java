@@ -22,12 +22,19 @@ public interface RateLimiter {
         }
         final long intervalNanos = Math.max(1L, Math.round(1_000_000_000.0 / requestsPerSecond));
         final Object lock = new Object();
+        final boolean[] initialized = new boolean[]{false};
         final long[] nextAllowedNanos = new long[]{0L};
         return () -> {
             long waitNanos;
             synchronized (lock) {
                 long now = System.nanoTime();
-                long scheduled = Math.max(now, nextAllowedNanos[0]);
+                long scheduled;
+                if (!initialized[0]) {
+                    scheduled = now;
+                    initialized[0] = true;
+                } else {
+                    scheduled = (nextAllowedNanos[0] - now > 0L) ? nextAllowedNanos[0] : now;
+                }
                 waitNanos = scheduled - now;
                 nextAllowedNanos[0] = scheduled + intervalNanos;
             }

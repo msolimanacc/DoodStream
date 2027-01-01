@@ -187,4 +187,52 @@ class RetryAndRedactionTest {
             assertNull(ex.getCause(), "Raw transport Throwable cause must never be attached");
         }
     }
+
+    @Test
+    void retriesNon2xxWithEnvelope429OnReadMutatingAndReplayableUpload() {
+        String env429Int = "{\"msg\":\"Rate limited\",\"status\":429}";
+        String env429Str = "{\"msg\":\"Rate limited\",\"status\":\"429\"}";
+
+        assertEquals(2, runOperation(c -> c.account().getInfo(), 400, env429Str));
+        assertEquals(2, runOperation(c -> c.folders().rename("1", "New"), 500, env429Int));
+
+        SequenceTransport transport = new SequenceTransport();
+        transport.respond(500, env429Int, null);
+        transport.respond(200, "{\"msg\":\"OK\",\"status\":200,\"result\":[]}", null);
+        try (DoodStreamClient client = new DoodStreamClient(DoodStreamConfig.builder(API_KEY)
+                .httpTransport(transport)
+                .retryPolicy(new RetryPolicy(1, Duration.ofMillis(1), Duration.ofMillis(10), 0.0))
+                .sleeper(d -> {})
+                .build())) {
+            MultipartFilePart replayable = MultipartFilePart.fromStreamFactory(
+                    () -> new java.io.ByteArrayInputStream(new byte[]{1, 2, 3}), "demo.mp4");
+            assertTrue(client.upload().uploadLocalFile("https://cdn.example.com/upload/01", replayable, null).isEmpty());
+        }
+        assertEquals(2, transport.calls.get(), "Replayable POST upload must retry on HTTP 500 with envelope 429");
+    }
+
+    @Test
+    void rateLimiterIsInvokedForCustomHttpTransportAndOnRetries() {
+        SequenceTransport transport = new SequenceTransport();
+        transport.respond(429, "{\"msg\":\"Too Many Requests\",\"status\":429}", null);
+        transport.respond(200, "{\"msg\":\"OK\",\"status\":200,\"result\":[]}", null);
+
+        AtomicInteger permits = new AtomicInteger();
+        try (DoodStreamClient client = new DoodStreamClient(DoodStreamConfig.builder(API_KEY)
+                .httpTransport(transport)
+                .retryPolicy(new RetryPolicy(1, Duration.ofMillis(1), Duration.ofMillis(10), 0.0))
+                .sleeper(d -> {})
+                .rateLimiter(permits::incrementAndGet)
+                .build())) {
+            assertTrue(client.account().getStats().isEmpty());
+        }
+        assertEquals(2, transport.calls.get());
+        assertEquals(2, permits.get(), "RateLimiter must run once per attempt including retries on custom HttpTransport");
+
+        // fixedRate first call should not wait spuriously regardless of System.nanoTime() sign.
+        RateLimiter limiter = RateLimiter.fixedRate(1000.0);
+        long start = System.nanoTime();
+        limiter.acquire();
+        assertTrue(Duration.ofNanos(System.nanoTime() - start).toMillis() < 200);
+    }
 }

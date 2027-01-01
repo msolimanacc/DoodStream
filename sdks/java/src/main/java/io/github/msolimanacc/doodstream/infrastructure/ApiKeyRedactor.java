@@ -57,6 +57,34 @@ public final class ApiKeyRedactor {
     }
 
     /**
+     * Strips CR, LF, and ASCII control characters from MIME header values such as {@code Content-Type}.
+     */
+    public static String sanitizeHeaderValue(String value, String fallback) {
+        if (value == null || value.isEmpty()) {
+            return fallback;
+        }
+        StringBuilder sb = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c >= 0x20 && c != 0x7F) {
+                sb.append(c);
+            }
+        }
+        String cleaned = sb.toString().trim();
+        return cleaned.isEmpty() ? fallback : cleaned;
+    }
+
+    /**
+     * Strips CR and LF characters from multipart form field values.
+     */
+    public static String stripCrLf(String value) {
+        if (value == null || value.isEmpty()) {
+            return "";
+        }
+        return value.replace("\r", "").replace("\n", "");
+    }
+
+    /**
      * Parses HTTP {@code Retry-After} as delta-seconds or RFC 1123 HTTP-date.
      * Guards against {@code NaN}, {@code Infinity}, {@code -Infinity}, negative values, and overflow.
      */

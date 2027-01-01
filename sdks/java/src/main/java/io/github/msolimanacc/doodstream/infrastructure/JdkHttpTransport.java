@@ -24,17 +24,23 @@ public final class JdkHttpTransport implements HttpTransport {
 
     private final DoodStreamConfig config;
     private final HttpClient httpClient;
+    private final HttpClient noRedirectHttpClient;
     private final boolean ownsClient;
 
     public JdkHttpTransport(DoodStreamConfig config) {
         this.config = config;
         if (config.httpClient() != null) {
             this.httpClient = config.httpClient();
+            this.noRedirectHttpClient = config.httpClient();
             this.ownsClient = false;
         } else {
             this.httpClient = HttpClient.newBuilder()
                     .connectTimeout(config.requestTimeout())
                     .followRedirects(HttpClient.Redirect.NORMAL)
+                    .build();
+            this.noRedirectHttpClient = HttpClient.newBuilder()
+                    .connectTimeout(config.requestTimeout())
+                    .followRedirects(HttpClient.Redirect.NEVER)
                     .build();
             this.ownsClient = true;
         }
@@ -42,7 +48,6 @@ public final class JdkHttpTransport implements HttpTransport {
 
     @Override
     public HttpResponse get(String path, Map<String, String> query, boolean idempotent) {
-        acquirePermit();
         URI uri = buildGetUri(path, query);
         HttpRequest.Builder reqBuilder = HttpRequest.newBuilder(uri)
                 .timeout(config.requestTimeout())
@@ -51,12 +56,11 @@ public final class JdkHttpTransport implements HttpTransport {
         if (!config.userAgent().isBlank()) {
             reqBuilder.header("User-Agent", config.userAgent());
         }
-        return send(reqBuilder.build());
+        return send(httpClient, reqBuilder.build());
     }
 
     @Override
     public HttpResponse postMultipart(String absoluteUrl, Map<String, String> fields, MultipartFilePart filePart) {
-        acquirePermit();
         URI uri = appendBareApiKey(absoluteUrl);
         String boundary = "----DoodStreamBoundary" + UUID.randomUUID().toString().replace("-", "");
 
@@ -78,20 +82,18 @@ public final class JdkHttpTransport implements HttpTransport {
         if (!config.userAgent().isBlank()) {
             reqBuilder.header("User-Agent", config.userAgent());
         }
-        return send(reqBuilder.build());
+        HttpClient targetClient = filePart.replayable() ? httpClient : noRedirectHttpClient;
+        return send(targetClient, reqBuilder.build());
     }
 
     @Override
     public void close() {
         if (ownsClient) {
-            httpClient.close();
-        }
-    }
-
-    private void acquirePermit() {
-        RateLimiter limiter = config.rateLimiter();
-        if (limiter != null) {
-            limiter.acquire();
+            try {
+                httpClient.close();
+            } finally {
+                noRedirectHttpClient.close();
+            }
         }
     }
 
@@ -151,18 +153,20 @@ public final class JdkHttpTransport implements HttpTransport {
                             .append("Content-Disposition: form-data; name=\"")
                             .append(ApiKeyRedactor.escapeMultipartFilename(k))
                             .append("\"\r\n\r\n")
-                            .append(v)
+                            .append(ApiKeyRedactor.stripCrLf(v))
                             .append("\r\n");
                 }
             }
         }
+        String safeContentType = ApiKeyRedactor.sanitizeHeaderValue(
+                filePart.contentType(), MultipartFilePart.DEFAULT_CONTENT_TYPE);
         sb.append("--").append(boundary).append("\r\n")
                 .append("Content-Disposition: form-data; name=\"")
                 .append(ApiKeyRedactor.escapeMultipartFilename(filePart.fieldName()))
                 .append("\"; filename=\"")
                 .append(ApiKeyRedactor.escapeMultipartFilename(filePart.fileName()))
                 .append("\"\r\n")
-                .append("Content-Type: ").append(filePart.contentType()).append("\r\n\r\n");
+                .append("Content-Type: ").append(safeContentType).append("\r\n\r\n");
         return sb.toString().getBytes(StandardCharsets.UTF_8);
     }
 
@@ -186,9 +190,9 @@ public final class JdkHttpTransport implements HttpTransport {
         return HttpRequest.BodyPublishers.ofInputStream(filePart::stream);
     }
 
-    private HttpResponse send(HttpRequest request) {
+    private HttpResponse send(HttpClient client, HttpRequest request) {
         try {
-            java.net.http.HttpResponse<String> jdkResp = httpClient.send(
+            java.net.http.HttpResponse<String> jdkResp = client.send(
                     request,
                     java.net.http.HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)
             );

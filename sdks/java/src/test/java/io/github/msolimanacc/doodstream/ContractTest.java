@@ -373,7 +373,11 @@ class ContractTest {
                 // HTTP 429 + body status 500 -> HTTP 429 must NOT be downgraded
                 .enqueue(429, "{\"msg\":\"Rate limited\",\"status\":500}")
                 // HTTP 500 + body status 403 -> allowlisted override applies
-                .enqueue(500, "{\"msg\":\"Forbidden\",\"status\":403}");
+                .enqueue(500, "{\"msg\":\"Forbidden\",\"status\":403}")
+                // Unfollowed HTTP 307 + body status 200 -> stays 307 (not treated as 2xx)
+                .enqueue(307, "{\"msg\":\"Temporary Redirect\",\"status\":200}")
+                // Unfollowed HTTP 307 + body status 403 -> allowlisted override applies
+                .enqueue(307, "{\"msg\":\"Forbidden\",\"status\":403}");
 
         try (DoodStreamClient client = clientWith(stub)) {
             RateLimitException rl = assertThrows(RateLimitException.class, () -> client.account().getInfo());
@@ -398,6 +402,12 @@ class ContractTest {
 
             AuthenticationException allowlistedOverride = assertThrows(AuthenticationException.class, () -> client.account().getInfo());
             assertEquals(403, allowlistedOverride.status());
+
+            ApiException redirectErr = assertThrows(ApiException.class, () -> client.account().getInfo());
+            assertEquals(307, redirectErr.status());
+
+            AuthenticationException redirectOverride = assertThrows(AuthenticationException.class, () -> client.account().getInfo());
+            assertEquals(403, redirectOverride.status());
         }
     }
 

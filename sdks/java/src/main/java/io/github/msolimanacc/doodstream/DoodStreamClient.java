@@ -42,7 +42,8 @@ public final class DoodStreamClient implements AutoCloseable {
                 baseTransport,
                 config.retryPolicy(),
                 config.apiKey(),
-                config.sleeper()
+                config.sleeper(),
+                config.rateLimiter()
         );
         this.accountService = new AccountService(transport, config.apiKey());
         this.uploadService = new UploadService(transport, config.apiKey());

@@ -173,4 +173,61 @@ class UploadStreamingTest {
         }
         assertEquals(1, uploadPostHits.get(), "Upload POST must NEVER retry on 503");
     }
+
+    @Test
+    void sanitizesCrLfInMultipartContentTypeAndFieldValues() {
+        uploadStatuses = new int[]{200};
+        try (DoodStreamClient c = client(new ArrayList<>())) {
+            MultipartFilePart part = MultipartFilePart.fromStream(
+                    new ByteArrayInputStream("body".getBytes(StandardCharsets.UTF_8)),
+                    "clip.mp4",
+                    "video/mp4\r\nX-Injected: evil");
+            List<UploadedFile> uploaded = c.upload().uploadLocalFile(uploadUrl, part, "42\r\nX-Bad: 1");
+            assertEquals(1, uploaded.size());
+        }
+        String sentBody = lastBody.get();
+        assertFalse(sentBody.contains("\r\nX-Injected:"), "CR/LF must be stripped from multipart Content-Type");
+        assertTrue(sentBody.contains("Content-Type: video/mp4X-Injected: evil"));
+        assertFalse(sentBody.contains("\r\nX-Bad:"), "CR/LF must be stripped from multipart field values");
+        assertTrue(sentBody.contains("42X-Bad: 1"));
+    }
+
+    @Test
+    void nonReplayableUploadDoesNotFollow307Redirect() {
+        AtomicInteger redirectTargetHits = new AtomicInteger();
+        String redirectTargetUrl = uploadUrl.replace("/upload/01", "/upload/02");
+
+        server.createContext("/upload/02", exchange -> {
+            redirectTargetHits.incrementAndGet();
+            byte[] resp = UPLOAD_OK.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, resp.length);
+            exchange.getResponseBody().write(resp);
+            exchange.close();
+        });
+        server.createContext("/upload/redirect", exchange -> {
+            uploadPostHits.incrementAndGet();
+            try (InputStream in = exchange.getRequestBody()) {
+                in.readAllBytes();
+            }
+            byte[] resp = "{\"msg\":\"Redirect\",\"status\":307}".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Location", redirectTargetUrl);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(307, resp.length);
+            exchange.getResponseBody().write(resp);
+            exchange.close();
+        });
+
+        String redirectUrl = uploadUrl.replace("/upload/01", "/upload/redirect");
+        try (DoodStreamClient c = client(new ArrayList<>())) {
+            MultipartFilePart nonReplayable = MultipartFilePart.fromStream(
+                    new ByteArrayInputStream("once-only".getBytes(StandardCharsets.UTF_8)),
+                    "clip.mp4",
+                    "video/mp4");
+            ApiException ex = assertThrows(ApiException.class,
+                    () -> c.upload().uploadLocalFile(redirectUrl, nonReplayable, null));
+            assertEquals(307, ex.status());
+        }
+        assertEquals(1, uploadPostHits.get());
+        assertEquals(0, redirectTargetHits.get(), "Non-replayable InputStream upload must NOT follow 307 redirects");
+    }
 }

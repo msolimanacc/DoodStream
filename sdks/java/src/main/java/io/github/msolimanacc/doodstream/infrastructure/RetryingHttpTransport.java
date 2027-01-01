@@ -24,10 +24,21 @@ public final class RetryingHttpTransport implements HttpTransport {
     private final RetryPolicy policy;
     private final String apiKey;
     private final Sleeper sleeper;
+    private final RateLimiter rateLimiter;
     private final DoubleSupplier randomSupplier;
 
     public RetryingHttpTransport(HttpTransport inner, RetryPolicy policy, String apiKey, Sleeper sleeper) {
-        this(inner, policy, apiKey, sleeper, () -> ThreadLocalRandom.current().nextDouble());
+        this(inner, policy, apiKey, sleeper, null, () -> ThreadLocalRandom.current().nextDouble());
+    }
+
+    public RetryingHttpTransport(
+            HttpTransport inner,
+            RetryPolicy policy,
+            String apiKey,
+            Sleeper sleeper,
+            RateLimiter rateLimiter
+    ) {
+        this(inner, policy, apiKey, sleeper, rateLimiter, () -> ThreadLocalRandom.current().nextDouble());
     }
 
     public RetryingHttpTransport(
@@ -37,16 +48,29 @@ public final class RetryingHttpTransport implements HttpTransport {
             Sleeper sleeper,
             DoubleSupplier randomSupplier
     ) {
+        this(inner, policy, apiKey, sleeper, null, randomSupplier);
+    }
+
+    public RetryingHttpTransport(
+            HttpTransport inner,
+            RetryPolicy policy,
+            String apiKey,
+            Sleeper sleeper,
+            RateLimiter rateLimiter,
+            DoubleSupplier randomSupplier
+    ) {
         this.inner = inner;
         this.policy = policy;
         this.apiKey = apiKey;
         this.sleeper = sleeper;
+        this.rateLimiter = rateLimiter;
         this.randomSupplier = randomSupplier;
     }
 
     @Override
     public HttpResponse get(String path, Map<String, String> query, boolean idempotent) {
         for (int attempt = 0; ; attempt++) {
+            acquirePermit();
             HttpResponse response = inner.get(path, query, idempotent);
             boolean retry = DoodStreamJson.isApiLevelRateLimit(response)
                     || (idempotent && TRANSIENT_5XX.contains(response.statusCode()));
@@ -60,9 +84,11 @@ public final class RetryingHttpTransport implements HttpTransport {
     @Override
     public HttpResponse postMultipart(String absoluteUrl, Map<String, String> fields, MultipartFilePart filePart) {
         if (!filePart.replayable()) {
+            acquirePermit();
             return inner.postMultipart(absoluteUrl, fields, filePart);
         }
         for (int attempt = 0; ; attempt++) {
+            acquirePermit();
             HttpResponse response = inner.postMultipart(absoluteUrl, fields, filePart);
             if (!DoodStreamJson.isApiLevelRateLimit(response) || attempt >= policy.maxRetries()) {
                 return response;
@@ -74,6 +100,12 @@ public final class RetryingHttpTransport implements HttpTransport {
     @Override
     public void close() {
         inner.close();
+    }
+
+    private void acquirePermit() {
+        if (rateLimiter != null) {
+            rateLimiter.acquire();
+        }
     }
 
     private void sleepForRetry(int attempt, Duration retryAfter) {
