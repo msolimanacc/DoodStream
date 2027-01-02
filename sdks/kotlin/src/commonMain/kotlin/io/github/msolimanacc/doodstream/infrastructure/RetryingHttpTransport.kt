@@ -74,11 +74,10 @@ class RetryingHttpTransport(
     }
 
     private fun shouldRetryGet(response: HttpResponse, isIdempotent: Boolean): Boolean {
-        if (DoodStreamJson.isRateLimited(response)) return true
+        val effective = DoodStreamJson.effectiveStatus(response)
+        if (effective == 429) return true
         if (!isIdempotent) return false
-        if (response.statusCode in 500..599) return true
-        val envStatus = DoodStreamJson.tryReadEnvelopeStatus(response.body)
-        return envStatus != null && envStatus in 500..599
+        return effective in 500..599
     }
 
     private fun computeDelay(attempt: Int, retryAfter: Duration?): Duration {

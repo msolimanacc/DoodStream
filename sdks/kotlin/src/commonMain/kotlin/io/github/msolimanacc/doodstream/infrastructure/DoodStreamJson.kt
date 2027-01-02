@@ -62,10 +62,24 @@ object DoodStreamJson {
         }
     }
 
-    fun isRateLimited(response: HttpResponse): Boolean {
-        if (response.statusCode == 429) return true
-        return tryReadEnvelopeStatus(response.body) == 429
+    /**
+     * Resolves the effective HTTP/API status code matching [parseEnvelope]'s override rules:
+     * - On HTTP 2xx (or sentinel `<= 0`), valid envelope status overrides HTTP status.
+     * - On non-2xx HTTP status (including `3xx`), envelope status overrides ONLY when in `{401, 403, 404, 429}`.
+     */
+    fun effectiveStatus(response: HttpResponse): Int {
+        val httpStatus = response.statusCode
+        val envStatus = tryReadEnvelopeStatus(response.body)
+        return when {
+            httpStatus <= 0 -> envStatus ?: 200
+            httpStatus in 200..299 -> envStatus ?: httpStatus
+            envStatus != null && envStatus in OVERRIDE_ALLOWLIST -> envStatus
+            else -> httpStatus
+        }
     }
+
+    fun isRateLimited(response: HttpResponse): Boolean =
+        effectiveStatus(response) == 429
 
     fun capRetryAfter(retryAfter: Duration?, maxRetryAfter: Duration): Duration? {
         if (retryAfter == null) return null

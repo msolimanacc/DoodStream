@@ -11,6 +11,7 @@ import platform.posix.fread
 actual fun readFixture(name: String): String {
     val candidates = listOf(
         "../../spec/fixtures/$name",
+        "../../../spec/fixtures/$name",
         "spec/fixtures/$name",
     )
     for (path in candidates) {

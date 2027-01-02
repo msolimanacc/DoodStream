@@ -1,6 +1,7 @@
 package io.github.msolimanacc.doodstream.application
 
 import io.github.msolimanacc.doodstream.domain.ClonedFile
+import io.github.msolimanacc.doodstream.domain.DoodStreamException
 import io.github.msolimanacc.doodstream.domain.HttpTransport
 import io.github.msolimanacc.doodstream.domain.MultipartFilePart
 import io.github.msolimanacc.doodstream.domain.UploadServer
@@ -31,10 +32,11 @@ class UploadService internal constructor(
         folderId: String? = null,
     ): UploadedFile {
         val cleanServer = Validation.validateHttpUrl(uploadServerUrl, "uploadServerUrl")
+        val encodedKey = DoodStreamException.percentEncodeComponent(apiKey)
         val targetUrl = if (cleanServer.contains("?")) {
-            "$cleanServer&$apiKey"
+            "$cleanServer&$encodedKey"
         } else {
-            "$cleanServer?$apiKey"
+            "$cleanServer?$encodedKey"
         }
         val fields = linkedMapOf("api_key" to apiKey)
         if (!folderId.isNullOrBlank()) {

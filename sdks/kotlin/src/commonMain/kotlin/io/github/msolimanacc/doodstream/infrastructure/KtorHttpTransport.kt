@@ -6,6 +6,8 @@ import io.github.msolimanacc.doodstream.domain.HttpTransport
 import io.github.msolimanacc.doodstream.domain.MultipartFilePart
 import io.github.msolimanacc.doodstream.domain.NetworkException
 import io.ktor.client.HttpClient
+import io.ktor.client.network.sockets.ConnectTimeoutException
+import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.timeout
@@ -56,11 +58,11 @@ class KtorHttpTransport(
         } catch (e: CancellationException) {
             throw e
         } catch (e: HttpRequestTimeoutException) {
-            throw NetworkException(
-                "Request timed out after ${config.requestTimeout}: ${ApiKeyRedactor.redact(e.message, config.apiKey)}",
-                isTimeout = true,
-                apiKey = config.apiKey,
-            )
+            throw timeoutException("Request", config.requestTimeout, e)
+        } catch (e: ConnectTimeoutException) {
+            throw timeoutException("Request", config.requestTimeout, e)
+        } catch (e: SocketTimeoutException) {
+            throw timeoutException("Request", config.requestTimeout, e)
         } catch (e: Exception) {
             throw NetworkException(
                 "HTTP GET failed: ${ApiKeyRedactor.redact(e.message, config.apiKey)}",
@@ -89,11 +91,11 @@ class KtorHttpTransport(
         } catch (e: CancellationException) {
             throw e
         } catch (e: HttpRequestTimeoutException) {
-            throw NetworkException(
-                "Upload timed out after ${config.uploadTimeout}: ${ApiKeyRedactor.redact(e.message, config.apiKey)}",
-                isTimeout = true,
-                apiKey = config.apiKey,
-            )
+            throw timeoutException("Upload", config.uploadTimeout, e)
+        } catch (e: ConnectTimeoutException) {
+            throw timeoutException("Upload", config.requestTimeout, e)
+        } catch (e: SocketTimeoutException) {
+            throw timeoutException("Upload", config.uploadTimeout, e)
         } catch (e: Exception) {
             throw NetworkException(
                 "Multipart upload failed: ${ApiKeyRedactor.redact(e.message, config.apiKey)}",
@@ -102,6 +104,13 @@ class KtorHttpTransport(
             )
         }
     }
+
+    private fun timeoutException(label: String, timeout: Duration, cause: Exception): NetworkException =
+        NetworkException(
+            "$label timed out after $timeout: ${ApiKeyRedactor.redact(cause.message, config.apiKey)}",
+            isTimeout = true,
+            apiKey = config.apiKey,
+        )
 
     private suspend fun toHttpResponse(response: io.ktor.client.statement.HttpResponse): HttpResponse {
         val body = response.bodyAsText()

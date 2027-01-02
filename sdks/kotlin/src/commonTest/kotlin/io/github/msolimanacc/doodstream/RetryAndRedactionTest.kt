@@ -253,4 +253,136 @@ class RetryAndRedactionTest {
             assertFalse(s.contains(secret), "toString leaked API key: $s")
         }
     }
+
+    @Test
+    fun contradictoryNon2xxEnvelopesRespectOverrideAllowlistDuringRetry() = runTest {
+        // Non-2xx (401/403/404/302) with JSON body status 500 MUST NOT retry on idempotent GET
+        val nonRetryable500BodyStatuses = listOf(401, 403, 404, 302)
+        for (httpStatus in nonRetryable500BodyStatuses) {
+            var attempts = 0
+            val client = DoodStreamClient(
+                DoodStreamConfig(
+                    apiKey = TEST_API_KEY,
+                    retryPolicy = RetryPolicy(maxRetries = 2, baseDelay = 0.milliseconds, jitterFactor = 0.0),
+                    sleeper = { },
+                    transport = MockHttpTransport(getHandler = {
+                        attempts++
+                        HttpResponse(statusCode = httpStatus, body = """{"msg":"err","status":500}""")
+                    }),
+                ),
+            )
+            val err = assertFailsWith<ApiException>("HTTP $httpStatus + body 500 should throw ApiException") {
+                client.account.getInfo()
+            }
+            assertEquals(httpStatus, err.statusCode)
+            assertEquals(1, attempts, "HTTP $httpStatus + body 500 must NOT retry")
+        }
+
+        // HTTP 429 with JSON body status 401/403/404 overrides to auth/not-found and MUST NOT retry
+        for (overrideStatus in listOf(401, 403, 404)) {
+            var attempts = 0
+            val client = DoodStreamClient(
+                DoodStreamConfig(
+                    apiKey = TEST_API_KEY,
+                    retryPolicy = RetryPolicy(maxRetries = 2, baseDelay = 0.milliseconds, jitterFactor = 0.0),
+                    sleeper = { },
+                    transport = MockHttpTransport(getHandler = {
+                        attempts++
+                        HttpResponse(statusCode = 429, body = """{"msg":"override","status":$overrideStatus}""")
+                    }),
+                ),
+            )
+            val err = assertFailsWith<ApiException>("HTTP 429 + body $overrideStatus should throw") {
+                client.account.getInfo()
+            }
+            assertEquals(overrideStatus, err.statusCode)
+            assertEquals(1, attempts, "HTTP 429 + body $overrideStatus must NOT retry as 429")
+        }
+
+        // HTTP 500 with JSON body status 403 overrides to AuthenticationException and MUST NOT retry
+        var authAttempts = 0
+        val authClient = DoodStreamClient(
+            DoodStreamConfig(
+                apiKey = TEST_API_KEY,
+                retryPolicy = RetryPolicy(maxRetries = 2, baseDelay = 0.milliseconds, jitterFactor = 0.0),
+                sleeper = { },
+                transport = MockHttpTransport(getHandler = {
+                    authAttempts++
+                    HttpResponse(statusCode = 500, body = """{"msg":"Invalid key","status":403}""")
+                }),
+            ),
+        )
+        val authErr = assertFailsWith<io.github.msolimanacc.doodstream.domain.AuthenticationException> {
+            authClient.account.getInfo()
+        }
+        assertEquals(403, authErr.statusCode)
+        assertEquals(1, authAttempts)
+
+        // HTTP 200 with JSON body status 500 STILL retries on idempotent GET
+        var ok500Attempts = 0
+        val ok500Client = DoodStreamClient(
+            DoodStreamConfig(
+                apiKey = TEST_API_KEY,
+                retryPolicy = RetryPolicy(maxRetries = 1, baseDelay = 0.milliseconds, jitterFactor = 0.0),
+                sleeper = { },
+                transport = MockHttpTransport(getHandler = {
+                    ok500Attempts++
+                    if (ok500Attempts == 1) {
+                        okResponse("""{"msg":"temp","status":500}""")
+                    } else {
+                        okResponse(readFixture("account_info.json"))
+                    }
+                }),
+            ),
+        )
+        assertEquals("email@test.com", ok500Client.account.getInfo().email)
+        assertEquals(2, ok500Attempts)
+    }
+
+    @Test
+    fun ktorTransportClassifiesConnectSocketAndRequestTimeoutsAsTimeout() = runTest {
+        val timeouts = listOf(
+            io.ktor.client.plugins.HttpRequestTimeoutException("https://doodapi.co/api?key=$TEST_API_KEY", 30_000L),
+            io.ktor.client.network.sockets.ConnectTimeoutException("https://doodapi.co/api?key=$TEST_API_KEY", null),
+            io.ktor.client.network.sockets.SocketTimeoutException("https://doodapi.co/api?key=$TEST_API_KEY", null),
+        )
+        val config = DoodStreamConfig(apiKey = TEST_API_KEY)
+        for (ex in timeouts) {
+            val engine = object : io.ktor.client.engine.HttpClientEngineBase("test-timeout") {
+                override val config = io.ktor.client.engine.HttpClientEngineConfig()
+                override val supportedCapabilities = setOf(io.ktor.client.plugins.HttpTimeoutCapability)
+                @io.ktor.utils.io.InternalAPI
+                override suspend fun execute(
+                    data: io.ktor.client.request.HttpRequestData,
+                ): io.ktor.client.request.HttpResponseData = throw ex
+            }
+            val transport = io.github.msolimanacc.doodstream.infrastructure.KtorHttpTransport(
+                config = config,
+                client = io.ktor.client.HttpClient(engine) {
+                    followRedirects = false
+                    expectSuccess = false
+                    install(io.ktor.client.plugins.HttpTimeout)
+                },
+            )
+            transport.use {
+                val getErr = assertFailsWith<io.github.msolimanacc.doodstream.domain.NetworkException> {
+                    it.get("/account/info", mapOf("key" to TEST_API_KEY), isIdempotent = true)
+                }
+                assertTrue(getErr.isTimeout, "${ex::class.simpleName} should set isTimeout=true for GET")
+                assertFalse(getErr.message!!.contains(TEST_API_KEY))
+                assertNull(getErr.cause)
+
+                val part = io.github.msolimanacc.doodstream.domain.MultipartFilePart.fromSource(
+                    source = kotlinx.io.Buffer().apply { write("x".encodeToByteArray()) },
+                    fileName = "t.mp4",
+                )
+                val postErr = assertFailsWith<io.github.msolimanacc.doodstream.domain.NetworkException> {
+                    it.postMultipart("https://cdn.example/upload/01?$TEST_API_KEY", mapOf("api_key" to TEST_API_KEY), part)
+                }
+                assertTrue(postErr.isTimeout, "${ex::class.simpleName} should set isTimeout=true for POST")
+                assertFalse(postErr.message!!.contains(TEST_API_KEY))
+                assertNull(postErr.cause)
+            }
+        }
+    }
 }

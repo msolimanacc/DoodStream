@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.io.Buffer
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.files.SystemTemporaryDirectory
 import kotlinx.io.readByteArray
 import kotlinx.io.writeString
 import kotlin.test.Test
@@ -114,8 +115,7 @@ class UploadStreamingTest {
 
     @Test
     fun uploadFileFromPathStreamsViaSystemFileSystem() = runTest {
-        val tempPath = Path(SystemFileSystem.resolve(Path(".")), "build/tmp-doodstream-upload-test.bin")
-        SystemFileSystem.createDirectories(tempPath.parent!!)
+        val tempPath = Path(SystemTemporaryDirectory, "tmp-doodstream-upload-test.bin")
         SystemFileSystem.sink(tempPath).use { sink ->
             val buf = Buffer().apply { writeString("from-disk-content") }
             sink.write(buf, buf.size)
@@ -148,6 +148,21 @@ class UploadStreamingTest {
         } finally {
             SystemFileSystem.delete(tempPath, mustExist = false)
         }
+    }
+
+    @Test
+    fun uploadQueryApiKeyIsPercentEncoded() = runTest {
+        val specialKey = "key+with&special#chars"
+        val mock = MockHttpTransport(
+            getHandler = { okResponse(readFixture("upload_server.json")) },
+            postHandler = { okResponse(readFixture("upload_local_file.json")) },
+        )
+        val client = DoodStreamClient(DoodStreamConfig(apiKey = specialKey, retryPolicy = RetryPolicy.NONE, transport = mock))
+        client.upload.uploadFile(Buffer().apply { writeString("data") }, "special.mp4")
+
+        val post = mock.recordedPosts.single()
+        assertEquals("https://xxx.cloudatacdn.com/upload/01?key%2Bwith%26special%23chars", post.absoluteUrl)
+        assertEquals(specialKey, post.fields["api_key"])
     }
 
     @Test
