@@ -1,0 +1,16 @@
+name: doodstream_sdk
+description: Pure Dart SDK for the DoodStream API (Flutter mobile/web/desktop and Dart CLI/server) with strict envelope validation, idempotency-safe retries, API-key redaction, and streaming multipart uploads.
+version: 1.0.0
+homepage: https://github.com/msolimanacc/DoodStream
+repository: https://github.com/msolimanacc/DoodStream
+issue_tracker: https://github.com/msolimanacc/DoodStream/issues
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  http: ^1.7.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.26.0

@@ -237,6 +237,18 @@ paths:
           label: Elixir
           source:
             $ref: "./snippets/elixir/getAccountInfo.ex"
+        - lang: kotlin
+          label: Kotlin
+          source:
+            $ref: "./snippets/kotlin/getAccountInfo.kt"
+        - lang: swift
+          label: Swift
+          source:
+            $ref: "./snippets/swift/getAccountInfo.swift"
+        - lang: dart
+          label: Dart
+          source:
+            $ref: "./snippets/dart/getAccountInfo.dart"
 
   /account/stats:
     get:
@@ -346,6 +358,18 @@ paths:
           label: Elixir
           source:
             $ref: "./snippets/elixir/getAccountStats.ex"
+        - lang: kotlin
+          label: Kotlin
+          source:
+            $ref: "./snippets/kotlin/getAccountStats.kt"
+        - lang: swift
+          label: Swift
+          source:
+            $ref: "./snippets/swift/getAccountStats.swift"
+        - lang: dart
+          label: Dart
+          source:
+            $ref: "./snippets/dart/getAccountStats.dart"
 
   /dmca/list:
     get:
@@ -433,6 +457,18 @@ paths:
           label: Elixir
           source:
             $ref: "./snippets/elixir/getDmcaList.ex"
+        - lang: kotlin
+          label: Kotlin
+          source:
+            $ref: "./snippets/kotlin/getDmcaList.kt"
+        - lang: swift
+          label: Swift
+          source:
+            $ref: "./snippets/swift/getDmcaList.swift"
+        - lang: dart
+          label: Dart
+          source:
+            $ref: "./snippets/dart/getDmcaList.dart"
 
   /upload/server:
     get:
@@ -499,6 +535,18 @@ paths:
           label: Elixir
           source:
             $ref: "./snippets/elixir/getUploadServer.ex"
+        - lang: kotlin
+          label: Kotlin
+          source:
+            $ref: "./snippets/kotlin/getUploadServer.kt"
+        - lang: swift
+          label: Swift
+          source:
+            $ref: "./snippets/swift/getUploadServer.swift"
+        - lang: dart
+          label: Dart
+          source:
+            $ref: "./snippets/dart/getUploadServer.dart"
 
   /upload/{node}:
     post:
@@ -619,6 +667,18 @@ paths:
           label: Elixir
           source:
             $ref: "./snippets/elixir/uploadLocalFile.ex"
+        - lang: kotlin
+          label: Kotlin
+          source:
+            $ref: "./snippets/kotlin/uploadLocalFile.kt"
+        - lang: swift
+          label: Swift
+          source:
+            $ref: "./snippets/swift/uploadLocalFile.swift"
+        - lang: dart
+          label: Dart
+          source:
+            $ref: "./snippets/dart/uploadLocalFile.dart"
 
   /file/clone:
     get:
@@ -697,6 +757,18 @@ paths:
           label: Elixir
           source:
             $ref: "./snippets/elixir/cloneFile.ex"
+        - lang: kotlin
+          label: Kotlin
+          source:
+            $ref: "./snippets/kotlin/cloneFile.kt"
+        - lang: swift
+          label: Swift
+          source:
+            $ref: "./snippets/swift/cloneFile.swift"
+        - lang: dart
+          label: Dart
+          source:
+            $ref: "./snippets/dart/cloneFile.dart"
 
   /upload/url:
     get:
@@ -784,6 +856,18 @@ paths:
           label: Elixir
           source:
             $ref: "./snippets/elixir/addRemoteUpload.ex"
+        - lang: kotlin
+          label: Kotlin
+          source:
+            $ref: "./snippets/kotlin/addRemoteUpload.kt"
+        - lang: swift
+          label: Swift
+          source:
+            $ref: "./snippets/swift/addRemoteUpload.swift"
+        - lang: dart
+          label: Dart
+          source:
+            $ref: "./snippets/dart/addRemoteUpload.dart"
 
   /urlupload/list:
     get:
@@ -859,6 +943,18 @@ paths:
           label: Elixir
           source:
             $ref: "./snippets/elixir/listRemoteUploads.ex"
+        - lang: kotlin
+          label: Kotlin
+          source:
+            $ref: "./snippets/kotlin/listRemoteUploads.kt"
+        - lang: swift
+          label: Swift
+          source:
+            $ref: "./snippets/swift/listRemoteUploads.swift"
+        - lang: dart
+          label: Dart
+          source:
+            $ref: "./snippets/dart/listRemoteUploads.dart"
 
   /urlupload/status:
     get:
@@ -938,6 +1034,18 @@ paths:
           label: Elixir
           source:
             $ref: "./snippets/elixir/getRemoteUploadStatus.ex"
+        - lang: kotlin
+          label: Kotlin
+          source:
+            $ref: "./snippets/kotlin/getRemoteUploadStatus.kt"
+        - lang: swift
+          label: Swift
+          source:
+            $ref: "./snippets/swift/getRemoteUploadStatus.swift"
+        - lang: dart
+          label: Dart
+          source:
+            $ref: "./snippets/dart/getRemoteUploadStatus.dart"
 
   /urlupload/slots:
     get:
@@ -1007,6 +1115,18 @@ paths:
           label: Elixir
           source:
             $ref: "./snippets/elixir/getRemoteUploadSlots.ex"
+        - lang: kotlin
+          label: Kotlin
+          source:
+            $ref: "./snippets/kotlin/getRemoteUploadSlots.kt"
+        - lang: swift
+          label: Swift
+          source:
+            $ref: "./snippets/swift/getRemoteUploadSlots.swift"
+        - lang: dart
+          label: Dart
+          source:
+            $ref: "./snippets/dart/getRemoteUploadSlots.dart"
 
   /urlupload/actions:
     get:
@@ -1110,6 +1230,18 @@ paths:
           label: Elixir
           source:
             $ref: "./snippets/elixir/performRemoteUploadActions.ex"
+        - lang: kotlin
+          label: Kotlin
+          source:
+            $ref: "./snippets/kotlin/performRemoteUploadActions.kt"
+        - lang: swift
+          label: Swift
+          source:
+            $ref: "./snippets/swift/performRemoteUploadActions.swift"
+        - lang: dart
+          label: Dart
+          source:
+            $ref: "./snippets/dart/performRemoteUploadActions.dart"
 
   /folder/create:
     get:
@@ -1189,6 +1321,18 @@ paths:
           label: Elixir
           source:
             $ref: "./snippets/elixir/createFolder.ex"
+        - lang: kotlin
+          label: Kotlin
+          source:
+            $ref: "./snippets/kotlin/createFolder.kt"
+        - lang: swift
+          label: Swift
+          source:
+            $ref: "./snippets/swift/createFolder.swift"
+        - lang: dart
+          label: Dart
+          source:
+            $ref: "./snippets/dart/createFolder.dart"
 
   /folder/rename:
     get:
@@ -1277,6 +1421,18 @@ paths:
           label: Elixir
           source:
             $ref: "./snippets/elixir/renameFolder.ex"
+        - lang: kotlin
+          label: Kotlin
+          source:
+            $ref: "./snippets/kotlin/renameFolder.kt"
+        - lang: swift
+          label: Swift
+          source:
+            $ref: "./snippets/swift/renameFolder.swift"
+        - lang: dart
+          label: Dart
+          source:
+            $ref: "./snippets/dart/renameFolder.dart"
 
   /folder/list:
     get:
@@ -1393,6 +1549,18 @@ paths:
           label: Elixir
           source:
             $ref: "./snippets/elixir/listFolders.ex"
+        - lang: kotlin
+          label: Kotlin
+          source:
+            $ref: "./snippets/kotlin/listFolders.kt"
+        - lang: swift
+          label: Swift
+          source:
+            $ref: "./snippets/swift/listFolders.swift"
+        - lang: dart
+          label: Dart
+          source:
+            $ref: "./snippets/dart/listFolders.dart"
 
   /file/list:
     get:
@@ -1501,6 +1669,18 @@ paths:
           label: Elixir
           source:
             $ref: "./snippets/elixir/listFiles.ex"
+        - lang: kotlin
+          label: Kotlin
+          source:
+            $ref: "./snippets/kotlin/listFiles.kt"
+        - lang: swift
+          label: Swift
+          source:
+            $ref: "./snippets/swift/listFiles.swift"
+        - lang: dart
+          label: Dart
+          source:
+            $ref: "./snippets/dart/listFiles.dart"
 
   /file/check:
     get:
@@ -1575,6 +1755,18 @@ paths:
           label: Elixir
           source:
             $ref: "./snippets/elixir/checkFileStatus.ex"
+        - lang: kotlin
+          label: Kotlin
+          source:
+            $ref: "./snippets/kotlin/checkFileStatus.kt"
+        - lang: swift
+          label: Swift
+          source:
+            $ref: "./snippets/swift/checkFileStatus.swift"
+        - lang: dart
+          label: Dart
+          source:
+            $ref: "./snippets/dart/checkFileStatus.dart"
 
   /file/info:
     get:
@@ -1660,6 +1852,18 @@ paths:
           label: Elixir
           source:
             $ref: "./snippets/elixir/getFileInfo.ex"
+        - lang: kotlin
+          label: Kotlin
+          source:
+            $ref: "./snippets/kotlin/getFileInfo.kt"
+        - lang: swift
+          label: Swift
+          source:
+            $ref: "./snippets/swift/getFileInfo.swift"
+        - lang: dart
+          label: Dart
+          source:
+            $ref: "./snippets/dart/getFileInfo.dart"
 
   /file/image:
     get:
@@ -1738,6 +1942,18 @@ paths:
           label: Elixir
           source:
             $ref: "./snippets/elixir/getFileImages.ex"
+        - lang: kotlin
+          label: Kotlin
+          source:
+            $ref: "./snippets/kotlin/getFileImages.kt"
+        - lang: swift
+          label: Swift
+          source:
+            $ref: "./snippets/swift/getFileImages.swift"
+        - lang: dart
+          label: Dart
+          source:
+            $ref: "./snippets/dart/getFileImages.dart"
 
   /file/rename:
     get:
@@ -1816,6 +2032,18 @@ paths:
           label: Elixir
           source:
             $ref: "./snippets/elixir/renameFile.ex"
+        - lang: kotlin
+          label: Kotlin
+          source:
+            $ref: "./snippets/kotlin/renameFile.kt"
+        - lang: swift
+          label: Swift
+          source:
+            $ref: "./snippets/swift/renameFile.swift"
+        - lang: dart
+          label: Dart
+          source:
+            $ref: "./snippets/dart/renameFile.dart"
 
   /file/move:
     get:
@@ -1889,6 +2117,18 @@ paths:
           label: Elixir
           source:
             $ref: "./snippets/elixir/moveFile.ex"
+        - lang: kotlin
+          label: Kotlin
+          source:
+            $ref: "./snippets/kotlin/moveFile.kt"
+        - lang: swift
+          label: Swift
+          source:
+            $ref: "./snippets/swift/moveFile.swift"
+        - lang: dart
+          label: Dart
+          source:
+            $ref: "./snippets/dart/moveFile.dart"
 
   /search/videos:
     get:
@@ -1984,6 +2224,18 @@ paths:
           label: Elixir
           source:
             $ref: "./snippets/elixir/searchVideos.ex"
+        - lang: kotlin
+          label: Kotlin
+          source:
+            $ref: "./snippets/kotlin/searchVideos.kt"
+        - lang: swift
+          label: Swift
+          source:
+            $ref: "./snippets/swift/searchVideos.swift"
+        - lang: dart
+          label: Dart
+          source:
+            $ref: "./snippets/dart/searchVideos.dart"
 
 components:
   securitySchemes:

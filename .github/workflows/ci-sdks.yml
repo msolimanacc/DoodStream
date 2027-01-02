@@ -258,3 +258,102 @@ jobs:
 
       - name: Install dependencies and test Elixir SDK
         run: mix local.hex --force && mix local.rebar --force && mix deps.get && mix test
+
+  kotlin-jvm-android:
+    name: Kotlin KMP (JVM & Android)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: sdks/kotlin
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Test Kotlin KMP JVM and Android host targets
+        run: ./gradlew jvmTest testAndroidHostTest --no-daemon
+
+  kotlin-apple:
+    name: Kotlin KMP (Apple Darwin)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: sdks/kotlin
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Test Kotlin KMP Apple Darwin targets
+        run: ./gradlew macosArm64Test iosSimulatorArm64Test compileKotlinIosArm64 --no-daemon
+
+  swift-linux:
+    name: Swift (Linux 6.4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: sdks/swift
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Swift
+        uses: swift-actions/setup-swift@v3
+        with:
+          swift-version: "6.4"
+          skip-verify-signature: true
+
+      - name: Test Swift SDK on Linux
+        run: swift --version && swift test
+
+  swift-apple:
+    name: Swift (Apple macOS)
+    runs-on: macos-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: sdks/swift
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Test Swift SDK on macOS
+        run: swift --version && swift test
+
+  dart:
+    name: Dart (${{ matrix.dart }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        dart:
+          - "3.14"
+          - stable
+    defaults:
+      run:
+        working-directory: sdks/dart
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Dart
+        uses: dart-lang/setup-dart@v1
+        with:
+          sdk: ${{ matrix.dart }}
+
+      - name: Analyze and test Dart SDK
+        run: dart pub get && dart analyze --fatal-infos && dart test
