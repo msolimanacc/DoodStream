@@ -232,6 +232,256 @@ void main() {
     });
   });
 
+  group('Streaming resilience regressions', () {
+    test('propagates pause/resume backpressure from HTTP sink to source stream', () async {
+      var paused = false;
+      var resumed = false;
+      final sourceDone = Completer<void>();
+      late final StreamController<List<int>> source;
+      source = StreamController<List<int>>(
+        onPause: () => paused = true,
+        onResume: () {
+          resumed = true;
+          source.add(utf8.encode('chunk2'));
+          unawaited(source.close().then((_) => sourceDone.complete()));
+        },
+      );
+
+      final clientHttp = _CallbackClient((request) async {
+        final received = <int>[];
+        final sub = request.finalize().listen(received.addAll);
+        source.add(utf8.encode('chunk1'));
+        await Future<void>.delayed(Duration.zero);
+        sub.pause();
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        expect(paused, isTrue);
+        sub.resume();
+        await sourceDone.future;
+        await sub.asFuture<void>();
+        await sub.cancel();
+        expect(resumed, isTrue);
+        expect(utf8.decode(received), contains('chunk1chunk2'));
+        return _jsonResponse(_fixture('upload_local_file.json'), 200);
+      });
+
+      final client = DoodStreamClient(
+        DoodStreamConfig(apiKey: _secret, retryPolicy: const RetryPolicy(maxRetries: 0)),
+        httpClient: clientHttp,
+      );
+      final uploaded = await client.upload.uploadFile(
+        source.stream,
+        fileName: 'backpressure.mp4',
+        uploadServerUrl: 'https://cdn.example/upload/01',
+      );
+      expect(uploaded.fileCode, 'xxx');
+      await source.close();
+      client.close();
+    });
+
+    test('mid-stream error propagates via addError (no truncated clean close) and drains late response', () async {
+      Object? downstreamError;
+      var downstreamSawDone = false;
+      var lateResponseCancelled = false;
+      final lateResponseCompleter = Completer<http.StreamedResponse>();
+      final source = StreamController<List<int>>();
+
+      final clientHttp = _CallbackClient((request) {
+        request.finalize().listen(
+          (_) {},
+          onError: (Object error) => downstreamError = error,
+          onDone: () => downstreamSawDone = true,
+          cancelOnError: true,
+        );
+        return lateResponseCompleter.future;
+      });
+
+      final client = DoodStreamClient(
+        DoodStreamConfig(apiKey: _secret, retryPolicy: const RetryPolicy(maxRetries: 0)),
+        httpClient: clientHttp,
+      );
+
+      final uploadFuture = client.upload.uploadFile(
+        source.stream,
+        fileName: 'broken.mp4',
+        uploadServerUrl: 'https://cdn.example/upload/01',
+      );
+      source.add(utf8.encode('partial'));
+      await Future<void>.delayed(Duration.zero);
+      source.addError(StateError('disk read failed $_secret'));
+
+      try {
+        await uploadFuture;
+        fail('Expected DoodStreamException');
+      } on DoodStreamException catch (e) {
+        expect(e, isNot(isA<NetworkException>()));
+        expect(e.message, contains('disk read failed'));
+        expect(e.message, isNot(contains(_secret)));
+      }
+
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(downstreamError, isA<StateError>());
+      expect(downstreamSawDone, isFalse);
+
+      // Late server response must be drained/cancelled cleanly without leaking or throwing.
+      final lateStream = StreamController<List<int>>(
+        onCancel: () => lateResponseCancelled = true,
+      );
+      lateResponseCompleter.complete(http.StreamedResponse(lateStream.stream, 200));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(lateResponseCancelled, isTrue);
+      await lateStream.close();
+      await source.close();
+      client.close();
+    });
+
+    test('stalled source stream triggers uploadTimeout, cancels source, and drains late response', () async {
+      var sourceCancelled = false;
+      var lateResponseCancelled = false;
+      final lateResponseCompleter = Completer<http.StreamedResponse>();
+      final source = StreamController<List<int>>(
+        onCancel: () => sourceCancelled = true,
+      );
+
+      final clientHttp = _CallbackClient((request) {
+        final sub = request.finalize().listen((_) {});
+        return lateResponseCompleter.future.whenComplete(() => sub.cancel());
+      });
+
+      final client = DoodStreamClient(
+        DoodStreamConfig(
+          apiKey: _secret,
+          uploadTimeout: const Duration(milliseconds: 40),
+          retryPolicy: const RetryPolicy(maxRetries: 0),
+        ),
+        httpClient: clientHttp,
+      );
+
+      await expectLater(
+        client.upload.uploadFile(
+          source.stream,
+          fileName: 'stalled.mp4',
+          uploadServerUrl: 'https://cdn.example/upload/01',
+        ),
+        throwsA(isA<NetworkException>().having((e) => e.isTimeout, 'isTimeout', isTrue)),
+      );
+      expect(sourceCancelled, isTrue);
+
+      final lateStream = StreamController<List<int>>(
+        onCancel: () => lateResponseCancelled = true,
+      );
+      lateResponseCompleter.complete(http.StreamedResponse(lateStream.stream, 200));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(lateResponseCancelled, isTrue);
+      await lateStream.close();
+      await source.close();
+      client.close();
+    });
+
+    test('early server rejection cancels source stream immediately without waiting for EOF', () async {
+      var sourceCancelled = false;
+      final source = StreamController<List<int>>(
+        onCancel: () => sourceCancelled = true,
+      );
+
+      final clientHttp = _CallbackClient((request) async {
+        final receivedChunk = Completer<void>();
+        final sub = request.finalize().listen((_) {
+          if (!receivedChunk.isCompleted) receivedChunk.complete();
+        });
+        await receivedChunk.future;
+        unawaited(sub.cancel());
+        return _jsonResponse(_fixture('error_invalid_key_403.json'), 403);
+      });
+
+      final client = DoodStreamClient(
+        DoodStreamConfig(
+          apiKey: _secret,
+          uploadTimeout: const Duration(seconds: 5),
+          retryPolicy: const RetryPolicy(maxRetries: 0),
+        ),
+        httpClient: clientHttp,
+      );
+
+      final uploadFuture = client.upload.uploadFile(
+        source.stream,
+        fileName: 'rejected.mp4',
+        uploadServerUrl: 'https://cdn.example/upload/01',
+      );
+      source.add(utf8.encode('first-chunk'));
+
+      await expectLater(
+        uploadFuture,
+        throwsA(isA<AuthenticationException>()),
+      );
+      expect(sourceCancelled, isTrue);
+      await source.close();
+      client.close();
+    });
+
+    test('synchronous throw from http.Client.send does not hang on request.sink.close', () async {
+      final source = StreamController<List<int>>();
+      final clientHttp = _CallbackClient((_) {
+        throw http.ClientException('sync boom $_secret');
+      });
+
+      final client = DoodStreamClient(
+        DoodStreamConfig(
+          apiKey: _secret,
+          uploadTimeout: const Duration(milliseconds: 200),
+          retryPolicy: const RetryPolicy(maxRetries: 0),
+        ),
+        httpClient: clientHttp,
+      );
+
+      await expectLater(
+        client.upload.uploadFile(
+          source.stream,
+          fileName: 'sync_fail.mp4',
+          uploadServerUrl: 'https://cdn.example/upload/01',
+        ),
+        throwsA(
+          isA<NetworkException>()
+              .having((e) => e.message, 'message', isNot(contains(_secret)))
+              .having((e) => e.isTimeout, 'isTimeout', isFalse),
+        ),
+      );
+      unawaited(source.close());
+      client.close();
+    });
+
+    test('async ClientException from send cancels source stream and redacts message', () async {
+      var sourceCancelled = false;
+      final source = StreamController<List<int>>(
+        onCancel: () => sourceCancelled = true,
+      );
+      final clientHttp = _CallbackClient((request) async {
+        final sub = request.finalize().listen((_) {});
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        unawaited(sub.cancel());
+        throw http.ClientException('socket reset $_secret');
+      });
+
+      final client = DoodStreamClient(
+        DoodStreamConfig(apiKey: _secret, retryPolicy: const RetryPolicy(maxRetries: 0)),
+        httpClient: clientHttp,
+      );
+
+      await expectLater(
+        client.upload.uploadFile(
+          source.stream,
+          fileName: 'reset.mp4',
+          uploadServerUrl: 'https://cdn.example/upload/01',
+        ),
+        throwsA(
+          isA<NetworkException>().having((e) => e.message, 'message', isNot(contains(_secret))),
+        ),
+      );
+      expect(sourceCancelled, isTrue);
+      await source.close();
+      client.close();
+    });
+  });
+
   group('Web safety', () {
     test('lib/doodstream_sdk.dart and lib/src/** have zero dart:io imports', () {
       final coreFiles = [
@@ -253,4 +503,12 @@ void main() {
       }
     });
   });
+}
+
+class _CallbackClient extends http.BaseClient {
+  final Future<http.StreamedResponse> Function(http.BaseRequest request) handler;
+  _CallbackClient(this.handler);
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) => handler(request);
 }

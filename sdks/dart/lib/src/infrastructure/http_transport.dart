@@ -83,6 +83,7 @@ final class HttpTransportImpl implements HttpTransport {
     final validBase = validateHttpUrl(absoluteUrl, 'uploadServerUrl', rejectFragment: true);
     final uploadUri = _appendBareApiKey(validBase, _config.apiKey);
     final envelope = buildMultipartEnvelope(fields: fields, filePart: filePart);
+    final source = filePart.openStream();
 
     final request = http.StreamedRequest('POST', uploadUri)
       ..followRedirects = false
@@ -93,31 +94,166 @@ final class HttpTransportImpl implements HttpTransport {
       request.contentLength = totalLength;
     }
 
+    final stopwatch = Stopwatch()..start();
+    Duration remaining() {
+      final left = _config.uploadTimeout - stopwatch.elapsed;
+      return left.isNegative ? Duration.zero : left;
+    }
+
+    var settled = false;
+    var cancelled = false;
+    var hasSourceError = false;
+    StreamSubscription<List<int>>? sourceSub;
+    StreamController<List<int>>? composedController;
     Future<http.StreamedResponse>? responseFuture;
+    final outcome = Completer<http.StreamedResponse>();
+    Timer? timeoutTimer;
+
+    void cancelSource() {
+      cancelled = true;
+      final sub = sourceSub;
+      sourceSub = null;
+      if (sub != null) {
+        unawaited(sub.cancel().catchError((Object _) {}));
+      }
+      final controller = composedController;
+      if (controller != null && !controller.isClosed) {
+        unawaited(controller.close().catchError((Object _) {}));
+      }
+    }
+
+    void failOnce(Object error, [StackTrace? stackTrace]) {
+      if (settled) return;
+      settled = true;
+      timeoutTimer?.cancel();
+      cancelSource();
+      outcome.completeError(error, stackTrace);
+    }
+
+    timeoutTimer = Timer(_config.uploadTimeout, () {
+      failOnce(
+        NetworkException(
+          'Upload request timed out after ${_config.uploadTimeout}.',
+          isTimeout: true,
+          apiKey: _config.apiKey,
+        ),
+      );
+    });
+
     try {
       responseFuture = _client.send(request);
-      await _pumpMultipartStream(request, envelope, filePart);
-      final streamed = await responseFuture.timeout(_config.uploadTimeout);
-      final bodyBytes = await streamed.stream.toBytes().timeout(_config.uploadTimeout);
+    } on DoodStreamException catch (e, st) {
+      failOnce(e, st);
+      return await outcome.future.then((_) => throw StateError('unreachable'));
+    } on http.ClientException catch (e, st) {
+      failOnce(
+        NetworkException('Upload request failed: ${e.message}', apiKey: _config.apiKey),
+        st,
+      );
+      return await outcome.future.then((_) => throw StateError('unreachable'));
+    } on Object catch (_, st) {
+      failOnce(
+        NetworkException(
+          'Upload request failed due to a network error.',
+          apiKey: _config.apiKey,
+        ),
+        st,
+      );
+      return await outcome.future.then((_) => throw StateError('unreachable'));
+    }
+
+    // Observe early server responses or transport failures concurrently with upload pumping.
+    unawaited(
+      responseFuture.then(
+        (response) {
+          if (settled) {
+            _drainResponseStream(response);
+            return;
+          }
+          settled = true;
+          timeoutTimer?.cancel();
+          // Cancel source stream immediately if server answered before EOF (e.g. early 403/413).
+          cancelSource();
+          outcome.complete(response);
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          if (hasSourceError) return;
+          if (error is DoodStreamException) {
+            failOnce(error, stackTrace);
+          } else if (error is TimeoutException) {
+            failOnce(
+              NetworkException(
+                'Upload request timed out after ${_config.uploadTimeout}.',
+                isTimeout: true,
+                apiKey: _config.apiKey,
+              ),
+              stackTrace,
+            );
+          } else if (error is http.ClientException) {
+            failOnce(
+              NetworkException('Upload request failed: ${error.message}', apiKey: _config.apiKey),
+              stackTrace,
+            );
+          } else {
+            failOnce(
+              NetworkException(
+                'Upload request failed due to a network error.',
+                apiKey: _config.apiKey,
+              ),
+              stackTrace,
+            );
+          }
+        },
+      ),
+    );
+
+    final composed = _composeMultipartStream(
+      envelope,
+      source,
+      onControllerCreated: (controller) => composedController = controller,
+      onSourceSubscription: (sub) => sourceSub = sub,
+      isCancelled: () => cancelled,
+      onMarkSourceError: () => hasSourceError = true,
+      onSourceError: (error, stackTrace) {
+        final wrapped = error is DoodStreamException
+            ? error
+            : DoodStreamException(
+                'Upload source stream failed: $error',
+                apiKey: _config.apiKey,
+              );
+        failOnce(wrapped, stackTrace);
+      },
+    );
+
+    // Pipe via addStream so IOClient pause/backpressure propagates to the source stream.
+    unawaited(
+      _pumpMultipartStream(
+        request,
+        composed,
+        shouldCloseSink: () => !cancelled && !hasSourceError,
+        onPumpError: (error, stackTrace) {
+          if (hasSourceError || settled) return;
+          failOnce(
+            NetworkException(
+              'Upload request failed while streaming body.',
+              apiKey: _config.apiKey,
+            ),
+            stackTrace,
+          );
+        },
+      ),
+    );
+
+    final streamed = await outcome.future;
+    try {
+      final bodyBytes = await streamed.stream.toBytes().timeout(remaining());
       final retryAfter = _extractRetryAfter(streamed.headers);
       return HttpResponse(
         statusCode: streamed.statusCode,
         body: utf8.decode(bodyBytes, allowMalformed: true),
         retryAfter: retryAfter,
       );
-    } on StateError {
-      if (responseFuture != null) {
-        unawaited(
-          responseFuture.catchError((Object _) => http.StreamedResponse(const Stream.empty(), 0)),
-        );
-      }
-      rethrow;
     } on TimeoutException {
-      if (responseFuture != null) {
-        unawaited(
-          responseFuture.catchError((Object _) => http.StreamedResponse(const Stream.empty(), 0)),
-        );
-      }
       throw NetworkException(
         'Upload request timed out after ${_config.uploadTimeout}.',
         isTimeout: true,
@@ -131,11 +267,6 @@ final class HttpTransportImpl implements HttpTransport {
     } on DoodStreamException {
       rethrow;
     } on Object {
-      if (responseFuture != null) {
-        unawaited(
-          responseFuture.catchError((Object _) => http.StreamedResponse(const Stream.empty(), 0)),
-        );
-      }
       throw NetworkException(
         'Upload request failed due to a network error.',
         apiKey: _config.apiKey,
@@ -143,23 +274,97 @@ final class HttpTransportImpl implements HttpTransport {
     }
   }
 
+  Stream<List<int>> _composeMultipartStream(
+    EncodedMultipartEnvelope envelope,
+    Stream<List<int>> source, {
+    required void Function(StreamController<List<int>>) onControllerCreated,
+    required void Function(StreamSubscription<List<int>>?) onSourceSubscription,
+    required bool Function() isCancelled,
+    required void Function() onMarkSourceError,
+    required void Function(Object error, StackTrace stackTrace) onSourceError,
+  }) {
+    late final StreamController<List<int>> controller;
+    // Lifecycle is managed by controller.onCancel and caller's cancelSource().
+    // ignore: cancel_subscriptions
+    StreamSubscription<List<int>>? sourceSub;
+
+    controller = StreamController<List<int>>(
+      onListen: () {
+        if (isCancelled()) {
+          unawaited(controller.close());
+          return;
+        }
+        controller.add(envelope.preamble);
+        if (isCancelled()) {
+          unawaited(controller.close());
+          return;
+        }
+        sourceSub = source.listen(
+          (chunk) {
+            if (!isCancelled() && chunk.isNotEmpty) {
+              controller.add(chunk);
+            }
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            // Mark error before emitting so sync listeners cannot race with responseFuture.onError.
+            onMarkSourceError();
+            // Propagate error downstream BEFORE closing so chunked transfer aborts
+            // instead of sending a clean 0\r\n\r\n terminator (silently truncated upload).
+            if (!controller.isClosed) {
+              controller.addError(error, stackTrace);
+              unawaited(controller.close());
+            }
+            onSourceError(error, stackTrace);
+          },
+          onDone: () {
+            if (!isCancelled() && !controller.isClosed) {
+              controller.add(envelope.epilogue);
+            }
+            if (!controller.isClosed) {
+              unawaited(controller.close());
+            }
+          },
+          cancelOnError: true,
+        );
+        onSourceSubscription(sourceSub);
+      },
+      onPause: () => sourceSub?.pause(),
+      onResume: () => sourceSub?.resume(),
+      onCancel: () {
+        final sub = sourceSub;
+        sourceSub = null;
+        onSourceSubscription(null);
+        return sub?.cancel();
+      },
+    );
+
+    onControllerCreated(controller);
+    return controller.stream;
+  }
+
   Future<void> _pumpMultipartStream(
     http.StreamedRequest request,
-    EncodedMultipartEnvelope envelope,
-    MultipartFilePart filePart,
-  ) async {
+    Stream<List<int>> composed, {
+    required bool Function() shouldCloseSink,
+    required void Function(Object error, StackTrace stackTrace) onPumpError,
+  }) async {
     try {
-      request.sink.add(envelope.preamble);
-      await for (final chunk in filePart.openStream()) {
-        if (chunk.isNotEmpty) {
-          request.sink.add(chunk);
-        }
+      await request.sink.addStream(composed);
+      if (shouldCloseSink()) {
+        await request.sink.close();
       }
-      request.sink.add(envelope.epilogue);
-      await request.sink.close();
-    } on Object {
-      unawaited(request.sink.close().catchError((Object _) {}));
-      rethrow;
+    } on Object catch (error, stackTrace) {
+      onPumpError(error, stackTrace);
+    }
+  }
+
+  void _drainResponseStream(http.StreamedResponse response) {
+    try {
+      unawaited(
+        response.stream.listen((_) {}).cancel().catchError((Object _) {}),
+      );
+    } on StateError {
+      // Stream was already consumed or listened to by caller/transport.
     }
   }
 
