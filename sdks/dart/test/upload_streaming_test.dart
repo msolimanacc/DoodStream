@@ -334,17 +334,28 @@ void main() {
       client.close();
     });
 
-    test('stalled source stream triggers uploadTimeout, cancels source, and drains late response', () async {
+    test('stalled source stream triggers uploadTimeout, aborts request.finalize(), cancels source, and drains late response', () async {
       var sourceCancelled = false;
       var lateResponseCancelled = false;
+      final requestTerminated = Completer<Object?>();
       final lateResponseCompleter = Completer<http.StreamedResponse>();
       final source = StreamController<List<int>>(
         onCancel: () => sourceCancelled = true,
       );
 
       final clientHttp = _CallbackClient((request) {
-        final sub = request.finalize().listen((_) {});
-        return lateResponseCompleter.future.whenComplete(() => sub.cancel());
+        // Do NOT manually cancel sub: verify HttpTransportImpl terminates request.finalize().
+        request.finalize().listen(
+          (_) {},
+          onError: (Object error) {
+            if (!requestTerminated.isCompleted) requestTerminated.complete(error);
+          },
+          onDone: () {
+            if (!requestTerminated.isCompleted) requestTerminated.complete(null);
+          },
+          cancelOnError: true,
+        );
+        return lateResponseCompleter.future;
       });
 
       final client = DoodStreamClient(
@@ -365,6 +376,9 @@ void main() {
         throwsA(isA<NetworkException>().having((e) => e.isTimeout, 'isTimeout', isTrue)),
       );
       expect(sourceCancelled, isTrue);
+
+      final termError = await requestTerminated.future.timeout(const Duration(milliseconds: 200));
+      expect(termError, isA<NetworkException>());
 
       final lateStream = StreamController<List<int>>(
         onCancel: () => lateResponseCancelled = true,
@@ -418,8 +432,11 @@ void main() {
       client.close();
     });
 
-    test('synchronous throw from http.Client.send does not hang on request.sink.close', () async {
-      final source = StreamController<List<int>>();
+    test('synchronous throw from http.Client.send cancels source and does not hang on request.sink.close', () async {
+      var sourceCancelled = false;
+      final source = StreamController<List<int>>(
+        onCancel: () => sourceCancelled = true,
+      );
       final clientHttp = _CallbackClient((_) {
         throw http.ClientException('sync boom $_secret');
       });
@@ -445,7 +462,8 @@ void main() {
               .having((e) => e.isTimeout, 'isTimeout', isFalse),
         ),
       );
-      unawaited(source.close());
+      expect(sourceCancelled, isTrue);
+      await source.close();
       client.close();
     });
 

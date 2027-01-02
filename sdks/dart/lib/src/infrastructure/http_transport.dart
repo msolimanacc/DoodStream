@@ -109,7 +109,7 @@ final class HttpTransportImpl implements HttpTransport {
     final outcome = Completer<http.StreamedResponse>();
     Timer? timeoutTimer;
 
-    void cancelSource() {
+    void cancelSource({Object? abortError, StackTrace? abortStackTrace}) {
       cancelled = true;
       final sub = sourceSub;
       sourceSub = null;
@@ -118,6 +118,9 @@ final class HttpTransportImpl implements HttpTransport {
       }
       final controller = composedController;
       if (controller != null && !controller.isClosed) {
+        if (abortError != null) {
+          controller.addError(abortError, abortStackTrace);
+        }
         unawaited(controller.close().catchError((Object _) {}));
       }
     }
@@ -126,7 +129,7 @@ final class HttpTransportImpl implements HttpTransport {
       if (settled) return;
       settled = true;
       timeoutTimer?.cancel();
-      cancelSource();
+      cancelSource(abortError: error, abortStackTrace: stackTrace);
       outcome.completeError(error, stackTrace);
     }
 
@@ -143,15 +146,18 @@ final class HttpTransportImpl implements HttpTransport {
     try {
       responseFuture = _client.send(request);
     } on DoodStreamException catch (e, st) {
+      _cancelUnlistenedStream(source);
       failOnce(e, st);
       return await outcome.future.then((_) => throw StateError('unreachable'));
     } on http.ClientException catch (e, st) {
+      _cancelUnlistenedStream(source);
       failOnce(
         NetworkException('Upload request failed: ${e.message}', apiKey: _config.apiKey),
         st,
       );
       return await outcome.future.then((_) => throw StateError('unreachable'));
     } on Object catch (_, st) {
+      _cancelUnlistenedStream(source);
       failOnce(
         NetworkException(
           'Upload request failed due to a network error.',
@@ -230,7 +236,7 @@ final class HttpTransportImpl implements HttpTransport {
       _pumpMultipartStream(
         request,
         composed,
-        shouldCloseSink: () => !cancelled && !hasSourceError,
+        shouldAwaitClose: () => !cancelled && !hasSourceError,
         onPumpError: (error, stackTrace) {
           if (hasSourceError || settled) return;
           failOnce(
@@ -345,23 +351,52 @@ final class HttpTransportImpl implements HttpTransport {
   Future<void> _pumpMultipartStream(
     http.StreamedRequest request,
     Stream<List<int>> composed, {
-    required bool Function() shouldCloseSink,
+    required bool Function() shouldAwaitClose,
     required void Function(Object error, StackTrace stackTrace) onPumpError,
   }) async {
     try {
       await request.sink.addStream(composed);
-      if (shouldCloseSink()) {
+      if (shouldAwaitClose()) {
         await request.sink.close();
+      } else {
+        // Always close the sink after abort/early-response so request.finalize() never hangs.
+        // Unawaited because a buggy custom client may never subscribe to request.finalize().
+        unawaited(request.sink.close().catchError((Object _) {}));
       }
     } on Object catch (error, stackTrace) {
+      unawaited(request.sink.close().catchError((Object _) {}));
       onPumpError(error, stackTrace);
+    }
+  }
+
+  void _cancelUnlistenedStream(Stream<List<int>> stream) {
+    try {
+      unawaited(
+        stream
+            .listen(
+              (_) {},
+              onError: (Object _) {},
+              cancelOnError: true,
+            )
+            .cancel()
+            .catchError((Object _) {}),
+      );
+    } on StateError {
+      // Stream was already listened to or cancelled.
     }
   }
 
   void _drainResponseStream(http.StreamedResponse response) {
     try {
       unawaited(
-        response.stream.listen((_) {}).cancel().catchError((Object _) {}),
+        response.stream
+            .listen(
+              (_) {},
+              onError: (Object _) {},
+              cancelOnError: true,
+            )
+            .cancel()
+            .catchError((Object _) {}),
       );
     } on StateError {
       // Stream was already consumed or listened to by caller/transport.
