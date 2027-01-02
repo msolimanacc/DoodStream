@@ -64,6 +64,31 @@ struct RecordedPostRequest: Sendable {
     let tempFileURL: URL
 }
 
+extension NSLock {
+    func withSyncLock<T>(_ body: () throws -> T) rethrows -> T {
+        lock()
+        defer { unlock() }
+        return try body()
+    }
+}
+
+final class RequestCaptureBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _request: URLRequest?
+
+    init(initial: URLRequest?) {
+        self._request = initial
+    }
+
+    var request: URLRequest? {
+        lock.withSyncLock { _request }
+    }
+
+    func set(_ request: URLRequest?) {
+        lock.withSyncLock { _request = request }
+    }
+}
+
 final class MockHttpTransport: HttpTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var getQueue: [HttpResponse] = []
@@ -75,45 +100,39 @@ final class MockHttpTransport: HttpTransport, @unchecked Sendable {
     private var _shutdownCalled = false
 
     func enqueueGet(_ responses: HttpResponse...) {
-        lock.lock()
-        getQueue.append(contentsOf: responses)
-        lock.unlock()
+        lock.withSyncLock {
+            getQueue.append(contentsOf: responses)
+        }
     }
 
     func enqueuePost(_ responses: HttpResponse...) {
-        lock.lock()
-        postQueue.append(contentsOf: responses)
-        lock.unlock()
+        lock.withSyncLock {
+            postQueue.append(contentsOf: responses)
+        }
     }
 
     func setDefaultGet(_ response: HttpResponse) {
-        lock.lock()
-        defaultGetResponse = response
-        lock.unlock()
+        lock.withSyncLock {
+            defaultGetResponse = response
+        }
     }
 
     var recordedGets: [RecordedGetRequest] {
-        lock.lock()
-        defer { lock.unlock() }
-        return _recordedGets
+        lock.withSyncLock { _recordedGets }
     }
 
     var recordedPosts: [RecordedPostRequest] {
-        lock.lock()
-        defer { lock.unlock() }
-        return _recordedPosts
+        lock.withSyncLock { _recordedPosts }
     }
 
     var shutdownCalled: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return _shutdownCalled
+        lock.withSyncLock { _shutdownCalled }
     }
 
     func shutdown() {
-        lock.lock()
-        _shutdownCalled = true
-        lock.unlock()
+        lock.withSyncLock {
+            _shutdownCalled = true
+        }
     }
 
     func get(
@@ -121,11 +140,10 @@ final class MockHttpTransport: HttpTransport, @unchecked Sendable {
         query: [(String, String)],
         isIdempotent: Bool
     ) async throws -> HttpResponse {
-        lock.lock()
-        _recordedGets.append(RecordedGetRequest(path: path, query: query, isIdempotent: isIdempotent))
-        let response = getQueue.isEmpty ? defaultGetResponse : getQueue.removeFirst()
-        lock.unlock()
-        return response
+        lock.withSyncLock {
+            _recordedGets.append(RecordedGetRequest(path: path, query: query, isIdempotent: isIdempotent))
+            return getQueue.isEmpty ? defaultGetResponse : getQueue.removeFirst()
+        }
     }
 
     func postMultipart(
@@ -137,20 +155,19 @@ final class MockHttpTransport: HttpTransport, @unchecked Sendable {
         defer { tempFile.cleanup() }
         let bodyBytes = (try? Data(contentsOf: tempFile.fileURL)) ?? Data()
 
-        lock.lock()
-        _recordedPosts.append(
-            RecordedPostRequest(
-                uploadURL: uploadURL,
-                isReplayable: isReplayable,
-                contentType: tempFile.contentType,
-                contentLength: tempFile.contentLength,
-                bodyBytes: bodyBytes,
-                tempFileURL: tempFile.fileURL
+        return lock.withSyncLock {
+            _recordedPosts.append(
+                RecordedPostRequest(
+                    uploadURL: uploadURL,
+                    isReplayable: isReplayable,
+                    contentType: tempFile.contentType,
+                    contentLength: tempFile.contentLength,
+                    bodyBytes: bodyBytes,
+                    tempFileURL: tempFile.fileURL
+                )
             )
-        )
-        let response = postQueue.isEmpty ? defaultPostResponse : postQueue.removeFirst()
-        lock.unlock()
-        return response
+            return postQueue.isEmpty ? defaultPostResponse : postQueue.removeFirst()
+        }
     }
 }
 
@@ -159,15 +176,13 @@ final class FakeSleeper: Sleeper, @unchecked Sendable {
     private var _delays: [TimeInterval] = []
 
     var delays: [TimeInterval] {
-        lock.lock()
-        defer { lock.unlock() }
-        return _delays
+        lock.withSyncLock { _delays }
     }
 
     func sleep(seconds: TimeInterval) async throws {
-        lock.lock()
-        _delays.append(seconds)
-        lock.unlock()
+        lock.withSyncLock {
+            _delays.append(seconds)
+        }
     }
 }
 
@@ -176,15 +191,13 @@ final class CountingRateLimiter: RateLimiter, @unchecked Sendable {
     private var _count = 0
 
     var count: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return _count
+        lock.withSyncLock { _count }
     }
 
     func acquire() async throws {
-        lock.lock()
-        _count += 1
-        lock.unlock()
+        lock.withSyncLock {
+            _count += 1
+        }
     }
 }
 
@@ -193,17 +206,15 @@ final class CallCounter: @unchecked Sendable {
     private var _count = 0
 
     var count: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return _count
+        lock.withSyncLock { _count }
     }
 
     @discardableResult
     func increment() -> Int {
-        lock.lock()
-        defer { lock.unlock() }
-        _count += 1
-        return _count
+        lock.withSyncLock {
+            _count += 1
+            return _count
+        }
     }
 }
 

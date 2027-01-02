@@ -119,10 +119,10 @@ struct UploadStreamingTests {
         let task = session.dataTask(with: url)
         defer { task.cancel() }
 
-        var captured: URLRequest? = URLRequest(url: url)
+        let captureBox = RequestCaptureBox(initial: URLRequest(url: url))
         delegate.urlSession(session, task: task, willPerformHTTPRedirection: response, newRequest: URLRequest(url: url)) { request in
-            captured = request
+            captureBox.set(request)
         }
-        #expect(captured == nil)
+        #expect(captureBox.request == nil)
     }
 }

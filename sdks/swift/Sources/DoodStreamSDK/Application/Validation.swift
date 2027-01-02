@@ -123,6 +123,12 @@ public enum Validation {
 
     public static func normalizeHttpBaseUrl(_ value: String?, field: String) throws -> String {
         var normalized = try validateHttpUrl(value, field: field)
+        if normalized.contains("?") || normalized.contains("#") {
+            throw DoodStreamError.makeValidation(
+                field: field,
+                message: "\(field) must not include a query string or fragment."
+            )
+        }
         while normalized.hasSuffix("/") {
             normalized.removeLast()
         }

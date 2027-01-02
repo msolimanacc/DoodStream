@@ -141,8 +141,9 @@ struct RetryAndRedactionTests {
 
         // Snippet redacts BEFORE truncating
         let longBody = "prefix " + String(repeating: "x", count: 10) + " api_key=verysecretvalue " + String(repeating: "y", count: 100)
-        let snippet = ApiKeyRedactor.createSnippet(longBody, apiKey: "verysecretvalue", maxLength: 35)
+        let snippet = ApiKeyRedactor.createSnippet(longBody, apiKey: "verysecretvalue", maxLength: 40)
         #expect(!snippet.contains("verysecretvalue"))
         #expect(snippet.contains("[REDACTED]"))
+        #expect(snippet == "prefix xxxxxxxxxx api_key=[REDACTED] yyy...")
     }
 }

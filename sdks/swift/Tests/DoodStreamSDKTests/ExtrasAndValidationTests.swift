@@ -124,6 +124,10 @@ struct ExtrasAndValidationTests {
     func configAndParameterValidation() async throws {
         do { _ = try DoodStreamConfig(apiKey: "   "); Issue.record() } catch let error as DoodStreamError { guard case .validation = error else { Issue.record("Unexpected: \(error)"); return } }
         do { _ = try DoodStreamConfig(apiKey: "k", baseUrl: "ftp://example.com"); Issue.record() } catch let error as DoodStreamError { guard case .validation = error else { Issue.record("Unexpected: \(error)"); return } }
+        do { _ = try DoodStreamConfig(apiKey: "k", baseUrl: "https://doodapi.co/api?foo=1"); Issue.record() } catch let error as DoodStreamError { guard case .validation = error else { Issue.record("Unexpected: \(error)"); return } }
+        do { _ = try DoodStreamConfig(apiKey: "k", baseUrl: "https://doodapi.co/api#frag"); Issue.record() } catch let error as DoodStreamError { guard case .validation = error else { Issue.record("Unexpected: \(error)"); return } }
+        do { _ = try DoodStreamConfig(apiKey: "k", embedBaseUrl: "https://dood.so?"); Issue.record() } catch let error as DoodStreamError { guard case .validation = error else { Issue.record("Unexpected: \(error)"); return } }
+        do { _ = try DoodStreamConfig(apiKey: "k", embedBaseUrl: "https://dood.so#"); Issue.record() } catch let error as DoodStreamError { guard case .validation = error else { Issue.record("Unexpected: \(error)"); return } }
         do { _ = try DoodStreamConfig(apiKey: "k", requestTimeout: 0); Issue.record() } catch let error as DoodStreamError { guard case .validation = error else { Issue.record("Unexpected: \(error)"); return } }
         do { _ = try DoodStreamConfig(apiKey: "k", uploadTimeout: .nan); Issue.record() } catch let error as DoodStreamError { guard case .validation = error else { Issue.record("Unexpected: \(error)"); return } }
 

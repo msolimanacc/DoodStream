@@ -6,6 +6,7 @@ import FoundationNetworking
 /// `URLSessionTaskDelegate` that refuses HTTP redirects (prevents `307`/`308` from replaying
 /// consumed upload streams or forwarding credentials across hosts).
 final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    #if canImport(FoundationNetworking)
     func urlSession(
         _ session: URLSession,
         task: URLSessionTask,
@@ -15,6 +16,17 @@ final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sen
     ) {
         completionHandler(nil)
     }
+    #else
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
+    }
+    #endif
 }
 
 /// Thread-safe cancellation box bridging `withTaskCancellationHandler` and `URLSessionTask`.
