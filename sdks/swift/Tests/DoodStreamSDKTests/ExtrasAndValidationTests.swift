@@ -131,7 +131,11 @@ struct ExtrasAndValidationTests {
         do { _ = try DoodStreamConfig(apiKey: "k", requestTimeout: 0); Issue.record() } catch let error as DoodStreamError { guard case .validation = error else { Issue.record("Unexpected: \(error)"); return } }
         do { _ = try DoodStreamConfig(apiKey: "k", uploadTimeout: .nan); Issue.record() } catch let error as DoodStreamError { guard case .validation = error else { Issue.record("Unexpected: \(error)"); return } }
 
-        let (client, _, _) = try makeTestClient()
+        let (client, transport, _) = try makeTestClient()
+        transport.enqueueGet(try TestFixtures.response(fixture: "dmca_list.json"))
+        _ = try await client.account.getDmcaList(perPage: 500)
+        #expect(transport.recordedGets.first?.queryValue("per_page") == "500")
+        do { _ = try await client.account.getDmcaList(perPage: 0); Issue.record() } catch let error as DoodStreamError { guard case .validation = error else { Issue.record("Unexpected: \(error)"); return } }
         do { _ = try await client.files.list(perPage: 201); Issue.record() } catch let error as DoodStreamError { guard case .validation = error else { Issue.record("Unexpected: \(error)"); return } }
         do { _ = try await client.files.list(page: 0); Issue.record() } catch let error as DoodStreamError { guard case .validation = error else { Issue.record("Unexpected: \(error)"); return } }
         do { _ = try await client.files.checkStatus(fileCodes: []); Issue.record() } catch let error as DoodStreamError { guard case .validation = error else { Issue.record("Unexpected: \(error)"); return } }

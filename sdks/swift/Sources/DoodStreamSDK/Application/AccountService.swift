@@ -52,7 +52,7 @@ public final class AccountService: Sendable, CustomStringConvertible, CustomDebu
         page: Int? = nil
     ) async throws -> [DmcaItem] {
         var query: [(String, String)] = [("key", apiKey)]
-        if let validPerPage = try Validation.requireRange(perPage, min: 1, max: 200, field: "perPage") {
+        if let validPerPage = try Validation.requirePositive(perPage, field: "perPage") {
             query.append(("per_page", String(validPerPage)))
         }
         if let validPage = try Validation.requirePositive(page, field: "page") {

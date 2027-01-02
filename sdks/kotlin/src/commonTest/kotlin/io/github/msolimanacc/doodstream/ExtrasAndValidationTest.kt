@@ -110,7 +110,11 @@ class ExtrasAndValidationTest {
     fun configAndServiceInputValidation() = runTest {
         assertFailsWith<ValidationException> { DoodStreamConfig(apiKey = "   ") }
         assertFailsWith<ValidationException> { DoodStreamConfig(apiKey = TEST_API_KEY, baseUrl = "ftp://bad.host") }
+        assertFailsWith<ValidationException> { DoodStreamConfig(apiKey = TEST_API_KEY, baseUrl = "https://doodapi.co/api?foo=1") }
+        assertFailsWith<ValidationException> { DoodStreamConfig(apiKey = TEST_API_KEY, baseUrl = "https://doodapi.co/api#frag") }
         assertFailsWith<ValidationException> { DoodStreamConfig(apiKey = TEST_API_KEY, embedBaseUrl = "javascript:1") }
+        assertFailsWith<ValidationException> { DoodStreamConfig(apiKey = TEST_API_KEY, embedBaseUrl = "https://dood.so?") }
+        assertFailsWith<ValidationException> { DoodStreamConfig(apiKey = TEST_API_KEY, embedBaseUrl = "https://dood.so#") }
 
         val client = DoodStreamClient(DoodStreamConfig(apiKey = TEST_API_KEY, transport = MockHttpTransport()))
         assertFailsWith<ValidationException> { client.account.getStats(fromDate = "2026-02-30") }

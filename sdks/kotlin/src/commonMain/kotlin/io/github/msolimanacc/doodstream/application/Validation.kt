@@ -61,6 +61,9 @@ object Validation {
 
     fun normalizeHttpBaseUrl(value: String?, field: String): String {
         val valid = validateHttpUrl(value, field)
+        if ('?' in valid || '#' in valid) {
+            throw ValidationException(field, "$field must not include a query string or fragment.")
+        }
         var end = valid.length
         while (end > 0 && valid[end - 1] == '/') {
             end--
