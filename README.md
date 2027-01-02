@@ -19,13 +19,13 @@ Unified, Clean Architecture DoodStream SDK monorepo backed by a canonical OpenAP
 | **Milestone 1** | OpenAPI 3.1.0 spec (`spec/openapi.yaml`), 33 shared contract fixtures (32 JSON + 1 HTML error sample) (`spec/fixtures/`), starter cURL snippets (`spec/snippets/`), long-tail codegen (`spec/codegen/`), Scalar UI (`docs/api/`), CI workflows, and root hub `README.md` | **Complete** |
 | **Milestone 2** | Tier-1 Backend SDKs ([`sdks/csharp/`](sdks/csharp/), [`sdks/typescript/`](sdks/typescript/), [`sdks/python/`](sdks/python/), [`sdks/go/`](sdks/go/)), 84 SDK OpenAPI snippets, LTS CI matrix (`.github/workflows/ci-sdks.yml`), and legacy root v1 C# removal (preserved in git history) | **Complete** |
 | **Milestone 3** | Extended Backend SDKs ([`sdks/java/`](sdks/java/), [`sdks/php/`](sdks/php/), [`sdks/rust/`](sdks/rust/), [`sdks/ruby/`](sdks/ruby/), [`sdks/elixir/`](sdks/elixir/)), 189 SDK snippets / 210 total with cURL, and extended LTS CI matrix (`.github/workflows/ci-sdks.yml`) | **Complete** |
-| **Milestone 4** | Native Mobile & Cross-Platform SDKs (`sdks/kotlin/`, `sdks/swift/`, `sdks/dart/`) | Planned |
+| **Milestone 4** | Native Mobile & Cross-Platform SDKs ([`sdks/kotlin/`](sdks/kotlin/), [`sdks/swift/`](sdks/swift/), [`sdks/dart/`](sdks/dart/)), 252 SDK snippets / 273 total with cURL, and native mobile CI matrix (`ubuntu-latest` + `macos-latest` in `.github/workflows/ci-sdks.yml`) | **Complete** |
 
 ---
 
 ## SDK Support Matrix (12 First-Class SDKs)
 
-All targets are pinned to verified **January 2027 LTS / latest stable** runtimes and dependencies. All 9 backend SDKs are live under `sdks/` (Milestones 2–3 Complete); planned mobile SDK directories for Milestone 4 remain in backticks until implemented.
+All targets are pinned to verified **January 2027 LTS / latest stable** runtimes and dependencies. All 12 first-class SDKs (9 backend + 3 native mobile / cross-platform, plus React Native / Expo via TypeScript) are live under `sdks/` (Milestones 1–4 **Complete**).
 
 ### Backend SDKs (9)
 
@@ -45,9 +45,9 @@ All targets are pinned to verified **January 2027 LTS / latest stable** runtimes
 
 | Platform & Path | Package Coordinate | Target Runtime (Jan 2027 Stable) | Core Stack | Milestone |
 |---|---|---|---|---|
-| **Kotlin (Full KMP)**<br>`sdks/kotlin/` | `io.github.msolimanacc:doodstream-sdk-kotlin` | **Kotlin `2.5.0`**, Gradle `9.9.4`, AGP `9.5.3` (`minSdk 24`, `compileSdk 37`); targets: `android`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64` | Ktor Client `3.6.3` (OkHttp & Darwin), `kotlinx.serialization 1.13.0`, `kotlinx.coroutines 1.11.0` | Milestone 4 *(Planned)* |
-| **Swift (Apple & Linux)**<br>`sdks/swift/` | `DoodStreamSDK` (SwiftPM) | **Swift `6.4.4`** (`swift-tools-version: 6.0`, strict `Sendable`) | `Foundation` / `FoundationNetworking`, `URLSession`, `Codable`, Swift Testing | Milestone 4 *(Planned)* |
-| **Dart / Flutter**<br>`sdks/dart/` | `doodstream_sdk` (pub.dev) | Pure Dart (`^3.8.0`), verified on **Dart `3.14.5` / Flutter `3.50.4`** | `http ^1.7.0`, `test ^1.34.0`, `lints ^6.1.0` | Milestone 4 *(Planned)* |
+| **Kotlin (Full KMP)**<br>[`sdks/kotlin/`](sdks/kotlin/) | `io.github.msolimanacc:doodstream-sdk-kotlin` | **Kotlin `2.5.0`**, Gradle `9.8.1`, AGP `9.5.3` (`minSdk 24`, `compileSdk 37`); targets: `android`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64` | Ktor Client `3.6.3` (OkHttp & Darwin), `kotlinx.serialization 1.13.0`, `kotlinx.coroutines 1.11.0`, `kotlinx.io 0.9.3` | Milestone 4 *(Complete)* |
+| **Swift (Apple & Linux)**<br>[`sdks/swift/`](sdks/swift/) | `DoodStreamSDK` (SwiftPM) | **Swift `6.4.4`** (`swift-tools-version: 6.0`, strict `Sendable`) | `Foundation` / `FoundationNetworking`, `URLSession`, `Codable`, Swift Testing | Milestone 4 *(Complete)* |
+| **Dart / Flutter**<br>[`sdks/dart/`](sdks/dart/) | `doodstream_sdk` (pub.dev) | Pure Dart (`^3.8.0`), verified on **Dart `3.14.0` / Flutter `3.50.0`** | `http ^1.7.0`, `test ^1.26.0`, `lints ^6.0.0` | Milestone 4 *(Complete)* |
 | **React Native / Expo** | *(Covered by `@msolimanacc/doodstream-sdk`)* | **React Native `0.89.1` / Expo SDK `58` (`58.1.5`)** | Zero-`node:*` WinterCG core `"."` (`fetch`, `FormData`, `AbortController`) | Milestone 2 *(Complete)* |
 
 > **React Native & Expo Note:** `@msolimanacc/doodstream-sdk` keeps its main `"."` export free of `node:*` imports so React Native `0.89.1`, Expo SDK `58`, and browsers work without a separate native module (accepting `Blob | File | Uint8Array | ReadableStream<Uint8Array>` or prebuilt `FormData`). Node filesystem streaming (`uploadFileFromPath`) is isolated to the `"./node"` subpath.

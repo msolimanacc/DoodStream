@@ -183,3 +183,84 @@ class WorkflowsTest(unittest.TestCase):
         self.assertEqual(setup_beam["with"]["elixir-version"], "${{ matrix.elixir }}")
         elixir_runs = "\n".join(s.get("run", "") for s in elixir["steps"])
         self.assertIn("mix local.hex --force && mix local.rebar --force && mix deps.get && mix test", elixir_runs)
+
+    def test_ci_sdks_workflow_covers_native_mobile_matrix(self):
+        wf_path = WF_DIR / "ci-sdks.yml"
+        self.assertTrue(wf_path.is_file(), f"Missing workflow: {wf_path}")
+        raw = wf_path.read_text(encoding="utf-8")
+        self.assertIn('\n"on":\n', raw)
+        wf = load_yaml(wf_path)
+        self.assertEqual(wf["name"], "SDK CI")
+        self.assertEqual(wf["permissions"], {"contents": "read"})
+        jobs = wf["jobs"]
+
+        expected_jobs = (
+            "csharp",
+            "typescript",
+            "python",
+            "go",
+            "java",
+            "php",
+            "rust",
+            "ruby",
+            "elixir",
+            "kotlin-jvm-android",
+            "kotlin-apple",
+            "swift-linux",
+            "swift-apple",
+            "dart",
+        )
+        self.assertEqual(len(jobs), 14, f"Expected 14 CI jobs covering 12 SDKs, got {len(jobs)}: {list(jobs)}")
+        for job_name in expected_jobs:
+            self.assertIn(job_name, jobs, f"Missing CI job: {job_name}")
+
+        kotlin_jvm_android = jobs["kotlin-jvm-android"]
+        self.assertEqual(kotlin_jvm_android["runs-on"], "ubuntu-latest")
+        self.assertEqual(kotlin_jvm_android["defaults"]["run"]["working-directory"], "sdks/kotlin")
+        kja_java = next(s for s in kotlin_jvm_android["steps"] if s.get("uses", "").startswith("actions/setup-java@"))
+        self.assertEqual(kja_java["uses"], "actions/setup-java@v4")
+        self.assertEqual(kja_java["with"]["distribution"], "temurin")
+        self.assertEqual(str(kja_java["with"]["java-version"]), "21")
+        kja_runs = "\n".join(s.get("run", "") for s in kotlin_jvm_android["steps"])
+        self.assertIn("./gradlew jvmTest testAndroidHostTest --no-daemon", kja_runs)
+        self.assertIn("timeout-minutes", kotlin_jvm_android)
+
+        kotlin_apple = jobs["kotlin-apple"]
+        self.assertEqual(kotlin_apple["runs-on"], "macos-latest")
+        self.assertEqual(kotlin_apple["defaults"]["run"]["working-directory"], "sdks/kotlin")
+        ka_java = next(s for s in kotlin_apple["steps"] if s.get("uses", "").startswith("actions/setup-java@"))
+        self.assertEqual(ka_java["uses"], "actions/setup-java@v4")
+        self.assertEqual(ka_java["with"]["distribution"], "temurin")
+        self.assertEqual(str(ka_java["with"]["java-version"]), "21")
+        ka_runs = "\n".join(s.get("run", "") for s in kotlin_apple["steps"])
+        self.assertIn("./gradlew macosArm64Test iosSimulatorArm64Test compileKotlinIosArm64 --no-daemon", ka_runs)
+        self.assertIn("timeout-minutes", kotlin_apple)
+
+        swift_linux = jobs["swift-linux"]
+        self.assertEqual(swift_linux["runs-on"], "ubuntu-latest")
+        self.assertEqual(swift_linux["defaults"]["run"]["working-directory"], "sdks/swift")
+        sl_swift = next(s for s in swift_linux["steps"] if s.get("uses", "").startswith("swift-actions/setup-swift@"))
+        self.assertEqual(sl_swift["uses"], "swift-actions/setup-swift@v3")
+        self.assertEqual(str(sl_swift["with"]["swift-version"]), "6.4")
+        self.assertIs(sl_swift["with"]["skip-verify-signature"], True)
+        sl_runs = "\n".join(s.get("run", "") for s in swift_linux["steps"])
+        self.assertIn("swift --version && swift test", sl_runs)
+
+        swift_apple = jobs["swift-apple"]
+        self.assertEqual(swift_apple["runs-on"], "macos-latest")
+        self.assertEqual(swift_apple["defaults"]["run"]["working-directory"], "sdks/swift")
+        sa_uses = [s.get("uses", "") for s in swift_apple["steps"]]
+        self.assertFalse(any(u.startswith("swift-actions/setup-swift@") for u in sa_uses))
+        sa_runs = "\n".join(s.get("run", "") for s in swift_apple["steps"])
+        self.assertIn("swift --version && swift test", sa_runs)
+
+        dart = jobs["dart"]
+        self.assertEqual(dart["runs-on"], "ubuntu-latest")
+        self.assertEqual(dart["defaults"]["run"]["working-directory"], "sdks/dart")
+        self.assertEqual([str(v) for v in dart["strategy"]["matrix"]["dart"]], ["3.14", "stable"])
+        self.assertFalse(dart["strategy"]["fail-fast"])
+        setup_dart = next(s for s in dart["steps"] if s.get("uses", "").startswith("dart-lang/setup-dart@"))
+        self.assertEqual(setup_dart["uses"], "dart-lang/setup-dart@v1")
+        self.assertEqual(setup_dart["with"]["sdk"], "${{ matrix.dart }}")
+        dart_runs = "\n".join(s.get("run", "") for s in dart["steps"])
+        self.assertIn("dart pub get && dart analyze --fatal-infos && dart test", dart_runs)
