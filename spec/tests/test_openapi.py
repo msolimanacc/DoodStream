@@ -45,6 +45,9 @@ EXPECTED_SNIPPET_SPECS = [
     ("rust", "Rust", "rust", ".rs"),
     ("ruby", "Ruby", "ruby", ".rb"),
     ("elixir", "Elixir", "elixir", ".ex"),
+    ("kotlin", "Kotlin", "kotlin", ".kt"),
+    ("swift", "Swift", "swift", ".swift"),
+    ("dart", "Dart", "dart", ".dart"),
 ]
 
 SECRET_PATTERNS = [
@@ -110,7 +113,7 @@ check_node(tree, '$')
         )
         self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
 
-    def test_exact_21_unique_operations_and_all_10_code_samples(self):
+    def test_exact_21_unique_operations_and_all_13_code_samples(self):
         expected_langs = {lang for lang, _label, _folder, _ext in EXPECTED_SNIPPET_SPECS}
         found = {}
         for path, item in self.doc["paths"].items():
@@ -163,7 +166,7 @@ check_node(tree, '$')
         langs = {c["lang"] for c in cards}
         self.assertIn("typescript", langs)
         self.assertNotIn("node", langs)
-        for lang in ("csharp", "typescript", "python", "go", "java", "php", "rust", "ruby", "elixir"):
+        for lang in ("csharp", "typescript", "python", "go", "java", "php", "rust", "ruby", "elixir", "kotlin", "swift", "dart"):
             self.assertIn(lang, langs)
         blob = "\n".join(c["description"] for c in cards)
         for coord in EXPECTED_COORDINATES:
@@ -177,7 +180,7 @@ check_node(tree, '$')
         self.assertIs(type(ren_ex), str)
         self.assertEqual(ren_ex, "true")
 
-    def test_all_tier1_snippets_use_env_var_and_no_secret_literals(self):
+    def test_all_snippets_use_env_var_and_no_secret_literals(self):
         for lang, _label, folder, ext in EXPECTED_SNIPPET_SPECS:
             snippet_dir = REPO_ROOT / "spec" / "snippets" / folder
             self.assertTrue(snippet_dir.is_dir(), f"Missing snippet dir: {snippet_dir}")
@@ -212,9 +215,15 @@ check_node(tree, '$')
         }
         self.assertEqual(manifest_ops, spec_ops)
 
-    def test_snippets_readme_documents_milestone_3(self):
+    def test_snippets_readme_documents_milestone_4(self):
         readme = (REPO_ROOT / "spec" / "snippets" / "README.md").read_text(encoding="utf-8")
-        for token in ("`java/`", "`php/`", "`rust/`", "`ruby/`", "`elixir/`", "`.java`", "`.php`", "`.rs`", "`.rb`", "`.ex`"):
+        for token in (
+            "`java/`", "`php/`", "`rust/`", "`ruby/`", "`elixir/`",
+            "`.java`", "`.php`", "`.rs`", "`.rb`", "`.ex`",
+            "`kotlin/`", "`swift/`", "`dart/`",
+            "`.kt`", "`.swift`", "`.dart`",
+            "273",
+        ):
             self.assertIn(token, readme)
         milestone_3_line = next(
             (line for line in readme.splitlines() if line.startswith("| Milestone 3 |")),
@@ -222,3 +231,9 @@ check_node(tree, '$')
         )
         self.assertIn("Complete", milestone_3_line)
         self.assertNotIn("`.exs`", milestone_3_line)
+        milestone_4_line = next(
+            (line for line in readme.splitlines() if line.startswith("| Milestone 4 |")),
+            "",
+        )
+        self.assertIn("Complete", milestone_4_line)
+        self.assertIn("63 snippets", milestone_4_line)
